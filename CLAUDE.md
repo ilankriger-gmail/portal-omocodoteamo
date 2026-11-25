@@ -336,17 +336,18 @@ Três ajustes controlam a dificuldade (além do nível), e o padrão é o mais d
   boneco), então o tamanho não entrega o lugar; ao mostrar a resposta (ou "Ver o corpo"), as peças crescem para o
   tamanho de verdade. *Tamanho real*: cada órgão no tamanho do desenho desde o começo.
 
-Regras da gravação: **tem que acertar todos** e o padrão é **1 minuto** (relógio na tela, avisado na abertura).
+Regras da gravação: **para ganhar tem que acertar todos** e cada pessoa tem **2 minutos** (padrão; relógio na tela,
+avisado na abertura).
 Quem erra passa a vez e a **próxima pessoa joga valendo mais**: o prêmio sobe de R$ 100 em R$ 100, de R$ 500 até
 R$ 1.000 (e fica no teto). Quem ganha zera a escada. A tela inicial é enxuta de propósito (aparece pequena no
-vídeo): só o título com o valor da vez, os avisos "Só 1 minuto" e "Tem que acertar todos" e o botão. O degrau atual
+vídeo): só o título com o valor da vez, os avisos "Só 2 minutos" e "Tem que acertar todos" e o botão. O degrau atual
 fica no `sessionStorage` da aba (recarregar a página não perde o valor) e pode ser mudado à mão em Ajustes → Prêmio →
 "Agora".
 
 Os ajustes (prêmio inicial, quanto sobe, teto, nível, dicas, peças, tamanho, tempo, som) ficam no `localStorage` do aparelho
-(chave `jogo-orgaos-4`; as chaves antigas `-3` e `-2` são aproveitadas, menos o nível, e da `-2` também menos o
-tempo) e também valem pelo endereço:
-`/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=60&dicas=0&uma=1&igual=1`. A página tem `noindex`.
+(chave `jogo-orgaos-5`; as chaves antigas `-4`, `-3` e `-2` são aproveitadas, menos o tempo, e das `-3` e `-2`
+também menos o nível) e também valem pelo endereço:
+`/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=0&uma=1&igual=1`. A página tem `noindex`.
 
 ## Deploy
 

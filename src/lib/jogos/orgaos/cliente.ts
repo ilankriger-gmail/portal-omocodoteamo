@@ -63,13 +63,13 @@ export const CLIENTE = String.raw`
   var PREMIOS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 5000, 10000];
   var SOBES = [0, 50, 100, 200, 500];
   var TEMPOS = [0, 30, 45, 60, 90, 120];
-  var GUARDA = 'jogo-orgaos-4';
+  var GUARDA = 'jogo-orgaos-5';
   // premio = quanto vale para a primeira pessoa; quem erra passa a vez e a próxima
   //   pessoa joga valendo "sobe" a mais, até "teto" (500, 600, ... 1.000)
   // marcas = bolinhas "?" mostrando os lugares no corpo (deixa o jogo bem mais fácil)
   // uma = as peças saem uma por vez, em ordem sorteada, e a anterior trava (mais difícil)
   // igual = no corpo todo órgão tem o mesmo tamanho, o tamanho não entrega o lugar (mais difícil)
-  var cfg = { premio: 500, sobe: 100, teto: 1000, nivel: 'dificil', tempo: 60, som: true, marcas: false, uma: true, igual: true };
+  var cfg = { premio: 500, sobe: 100, teto: 1000, nivel: 'dificil', tempo: 120, som: true, marcas: false, uma: true, igual: true };
 
   // ------------------------------------------------------------ escada do prêmio
   var MAX_DEGRAUS = 12;
@@ -98,19 +98,20 @@ export const CLIENTE = String.raw`
     try {
       var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null');
       if (!salvo) {
-        // ajustes de versões anteriores: aproveita o que ainda vale. O nível volta para o
-        // novo padrão (Difícil) e, da versão de 2 minutos, o tempo volta para 1 minuto.
-        salvo = JSON.parse(localStorage.getItem('jogo-orgaos-3') || 'null');
+        // ajustes de versões anteriores: aproveita o que ainda vale. O tempo volta para o
+        // padrão (2 minutos por pessoa) e, das versões antes do nível Difícil, o nível também.
+        salvo = JSON.parse(localStorage.getItem('jogo-orgaos-4') || 'null');
         if (!salvo) {
-          salvo = JSON.parse(localStorage.getItem('jogo-orgaos-2') || 'null');
-          if (salvo) delete salvo.tempo;
+          salvo = JSON.parse(localStorage.getItem('jogo-orgaos-3') || 'null') ||
+            JSON.parse(localStorage.getItem('jogo-orgaos-2') || 'null');
+          if (salvo) delete salvo.nivel;
         }
-        if (salvo) delete salvo.nivel;
+        if (salvo) delete salvo.tempo;
       }
       if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=60&dicas=1&uma=0&igual=0
+    // ?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=1&uma=0&igual=0
     try {
       var q = new URLSearchParams(location.search);
       var p = parseInt(q.get('premio'), 10);
@@ -845,7 +846,7 @@ export const CLIENTE = String.raw`
   function pintarRegras() {
     var rt = $('regra-tempo');
     rt.hidden = !cfg.tempo;
-    rt.lastChild.textContent = 'Só ' + textoTempo(cfg.tempo || 60);
+    rt.lastChild.textContent = 'Só ' + textoTempo(cfg.tempo || 120);
   }
 
   // Diminui a letra do bloco até ele caber na largura.
