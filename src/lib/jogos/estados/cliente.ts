@@ -21,6 +21,18 @@ export const CLIENTE = String.raw`
   function limita(v, a, b) { return v < a ? a : v > b ? b : v; }
   function milhar(v) { return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function reais(v) { return 'R$ ' + milhar(v); }
+  function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  // 120 -> "2 minutos" (tela inicial); 90 -> "90 segundos"
+  function textoTempo(t) {
+    if (t % 60 === 0) { var m = t / 60; return m + (m === 1 ? ' minuto' : ' minutos'); }
+    return t + ' segundos';
+  }
+  // 120 -> "2 min", 90 -> "1:30", 45 -> "45 s" (botões dos ajustes)
+  function rotTempo(t) {
+    if (!t) return 'Sem tempo';
+    if (t % 60 === 0) return (t / 60) + ' min';
+    return t < 60 ? t + ' s' : Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+  }
   function vibra(v) { try { if (navigator.vibrate) navigator.vibrate(v); } catch (e) {} }
   function embaralha(v) {
     for (var i = v.length - 1; i > 0; i--) {
@@ -47,13 +59,14 @@ export const CLIENTE = String.raw`
   var PREMIOS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 5000, 10000];
   var SOBES = [0, 50, 100, 200, 500];
   var QTDS = [5, 8, 10, 12, 15];
-  var TEMPOS = [0, 5, 10, 15, 20];
-  var GUARDA = 'jogo-estados-2';
+  var TEMPOS = [0, 60, 90, 120, 180];
+  var GUARDA = 'jogo-estados-3';
   // premio = quanto vale para a primeira pessoa; quem erra passa a vez e a próxima pessoa joga
   //   valendo "sobe" a mais, até "teto" (500, 600, ... 1.000)
-  // qtd = quantos estados; primeiro = UF que abre todas as rodadas ('' = sorteado)
-  // nasceu = o último estado é onde a pessoa nasceu; tempo = segundos para cada estado (0 = sem tempo)
-  var cfg = { premio: 500, sobe: 100, teto: 1000, qtd: 10, nivel: 'medio', primeiro: 'PR', nasceu: true, tempo: 0, som: true };
+  // qtd = quantos estados; primeiro = UF que abre todas as rodadas ('' = sorteado, o padrão)
+  // nasceu = o último estado é onde a pessoa nasceu (padrão: não, também é sorteado)
+  // tempo = segundos que a pessoa tem para pôr todos os nomes (0 = sem tempo)
+  var cfg = { premio: 500, sobe: 100, teto: 1000, qtd: 10, nivel: 'medio', primeiro: '', nasceu: false, tempo: 120, som: true };
 
   var MAX_DEGRAUS = 12;
   function normalizarEscada() {
@@ -79,29 +92,35 @@ export const CLIENTE = String.raw`
     try {
       var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null');
       if (!salvo) {
-        // ajustes da primeira versão: aproveita tudo, menos o prêmio (agora começa em R$ 500 e sobe)
-        salvo = JSON.parse(localStorage.getItem('jogo-estados-1') || 'null');
-        if (salvo) { delete salvo.premio; delete salvo.sobe; delete salvo.teto; }
+        // Ajustes das versões anteriores: aproveita o que dá. Na -2 o tempo era por estado (agora é
+        // o total da pessoa) e o primeiro e o último eram fixos (agora tudo é sorteado); na -1, o
+        // prêmio também era outro (agora começa em R$ 500 e sobe).
+        salvo = JSON.parse(localStorage.getItem('jogo-estados-2') || 'null');
+        if (!salvo) {
+          salvo = JSON.parse(localStorage.getItem('jogo-estados-1') || 'null');
+          if (salvo) { delete salvo.premio; delete salvo.sobe; delete salvo.teto; }
+        }
+        if (salvo) { delete salvo.tempo; delete salvo.primeiro; delete salvo.nasceu; }
       }
       if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0
+    // ?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0
     try {
       var q = new URLSearchParams(location.search), n;
       n = parseInt(q.get('premio'), 10); if (n > 0 && n <= 1000000) cfg.premio = n;
       n = parseInt(q.get('sobe'), 10); if (n >= 0 && n <= 1000000) cfg.sobe = n;
       n = parseInt(q.get('teto'), 10); if (n > 0 && n <= 100000000) cfg.teto = n;
       n = parseInt(q.get('qtd'), 10); if (n > 0) cfg.qtd = n;
-      n = parseInt(q.get('tempo'), 10); if (n >= 0 && n <= 120) cfg.tempo = n;
+      n = parseInt(q.get('tempo'), 10); if (n >= 0 && n <= 600) cfg.tempo = n;
       if (q.get('nivel')) cfg.nivel = q.get('nivel');
       if (q.get('primeiro') !== null) cfg.primeiro = q.get('primeiro').toUpperCase() === 'SORTEADO' ? '' : q.get('primeiro').toUpperCase();
       if (q.get('nasceu') === '1' || q.get('nasceu') === '0') cfg.nasceu = q.get('nasceu') === '1';
     } catch (e) {}
     if (!J.niveis.some(function (v) { return v.id === cfg.nivel; })) cfg.nivel = 'medio';
-    if (cfg.primeiro && !POR_UF[cfg.primeiro]) cfg.primeiro = 'PR';
+    if (cfg.primeiro && !POR_UF[cfg.primeiro]) cfg.primeiro = '';
     cfg.qtd = limita(Math.round(cfg.qtd) || 10, 3, 20);
-    cfg.tempo = limita(Math.round(cfg.tempo) || 0, 0, 120);
+    cfg.tempo = limita(Math.round(cfg.tempo) || 0, 0, 600);
     normalizarEscada();
   })();
 
@@ -241,7 +260,7 @@ export const CLIENTE = String.raw`
   }
 
   // ------------------------------------------------------------ estado
-  var estado = 'inicio';      // inicio | nasceu | trocando | jogando | pronto | conferindo | fim
+  var estado = 'inicio';      // inicio | nasceu | contagem | jogando | trocando | pronto | conferindo | fim
   var rodada = 0;             // muda a cada jogo: cancela o que estiver agendado
   var fila = [];              // UFs pedidas, em ordem
   var respostas = [];         // onde a pessoa pôs cada nome (null = acabou o tempo)
@@ -424,8 +443,9 @@ export const CLIENTE = String.raw`
   }
   function salvarRecentes(v) { try { sessionStorage.setItem('jogo-estados-recentes', JSON.stringify(v)); } catch (e) {} }
 
-  // Monta a fila da rodada: o primeiro fixo (se houver), depois do mais fácil para o mais
-  // difícil, e por último o estado onde a pessoa nasceu. Evita repetir os da pessoa anterior.
+  // Monta a fila da rodada: estados sorteados (a mistura de fáceis, médios e difíceis vem do
+  // nível), em ordem sorteada. Evita repetir os da pessoa anterior. Se nos ajustes houver um
+  // primeiro fixo ou "onde nasceu" no último, eles ficam nas pontas.
   function montarFila() {
     var n = cfg.qtd, f = [], usados = {}, t, i;
     if (nasceuUF) usados[nasceuUF] = true;
@@ -452,7 +472,7 @@ export const CLIENTE = String.raw`
     if (sobra > 0) {
       escolhidos = escolhidos.concat(embaralha(TODAS.filter(function (uf) { return !usados[uf]; })).slice(0, sobra));
     }
-    f = f.concat(escolhidos);
+    f = f.concat(embaralha(escolhidos));
     if (nasceuUF) f.push(nasceuUF);
     fila = f.slice(0, n);
     salvarRecentes(fila);
@@ -515,7 +535,7 @@ export const CLIENTE = String.raw`
   function pintarRegras() {
     var rt = $('regra-tempo');
     rt.hidden = !cfg.tempo;
-    rt.lastChild.textContent = cfg.tempo + ' s por estado';
+    rt.lastChild.textContent = 'Só ' + textoTempo(cfg.tempo || 120);
   }
   function caber(el, largura, maior, menor) {
     if (!el || el.hidden) return;
@@ -553,20 +573,29 @@ export const CLIENTE = String.raw`
     $('ini-arte').innerHTML = '<div class="ini-mapa">' + svgMapa(false) + '<div class="ini-duvida">?</div></div>';
   }
 
-  // ------------------------------------------------------------ cronômetro (por estado)
-  var rel = { resta: 0, antes: 0, anda: false, seg: -1 };
+  // ------------------------------------------------------------ cronômetro (o tempo da pessoa)
+  // Um tempo só para a pessoa pôr todos os nomes (2 minutos, no padrão). Corre do "Valendo!"
+  // até o último "É esse!"; acabou antes disso, o que faltou conta como erro.
+  var rel = { resta: 0, antes: 0, anda: false, ativo: false, seg: -1 };
 
   function mostrarRelogio() {
     var el = $('relogio');
-    if (!cfg.tempo || estado !== 'jogando') { if (!cfg.tempo) el.hidden = true; return; }
-    var s = Math.max(0, Math.ceil(rel.resta));
+    if (!cfg.tempo) { el.hidden = true; return; }
+    var s = Math.max(0, Math.ceil(rel.resta)), longo = s >= 60;
     el.hidden = false;
-    el.className = 'relogio' + (s <= 3 ? ' aperto' : '');
-    el.querySelector('b').textContent = s;
+    el.className = 'relogio' + (longo ? ' longo' : '') + (s <= 10 && rel.ativo ? ' aperto' : '') + (s === 0 ? ' zerado' : '');
+    el.querySelector('b').textContent = longo ? Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) : s;
+    el.querySelector('span').textContent = longo ? 'min' : 'seg';
   }
   function ligarRelogio(sim) {
-    rel.anda = !!sim && cfg.tempo > 0 && estado === 'jogando';
+    rel.anda = !!sim && rel.ativo && rel.resta > 0 && (estado === 'jogando' || estado === 'trocando') &&
+      doc.visibilityState !== 'hidden';
     rel.antes = performance.now();
+  }
+  function pararRelogio() {
+    rel.anda = false;
+    rel.ativo = false;
+    mostrarRelogio();
   }
   setInterval(function () {
     if (!rel.anda) return;
@@ -577,12 +606,12 @@ export const CLIENTE = String.raw`
     if (s !== rel.seg) {
       rel.seg = s;
       mostrarRelogio();
-      if (s <= 3 && s > 0) som.tic(true);
+      if (s <= 10 && s > 0) som.tic(s <= 3);
     }
     if (rel.resta <= 0) {
-      rel.anda = false;
+      pararRelogio();
       som.alarme();
-      semResposta();
+      tempoEsgotado();
     }
   }, 100);
 
@@ -607,11 +636,40 @@ export const CLIENTE = String.raw`
     acertos = 0;
     vez = 0;
     var r = ++rodada;
-    estado = 'trocando';
+    estado = 'contagem';
     $('inicio').classList.add('saiu');
     palco.classList.remove('inicio');
+    // atrás da contagem: o relógio cheio e a pergunta ainda escondida
+    rel.resta = cfg.tempo;
+    rel.seg = -1;
+    rel.ativo = false;
+    mostrarRelogio();
+    mostrarCartao('Ache no mapa', '?');
+    placar('Estado 1 de ' + fila.length);
     pintarBolinhas();
-    setTimeout(function () { if (r === rodada) perguntar(0); }, 450);
+    espera(450)
+      .then(function () { return cfg.tempo > 0 && r === rodada ? contagem(r) : null; })
+      .then(function () {
+        if (r !== rodada) return;
+        rel.ativo = cfg.tempo > 0;
+        perguntar(0);
+        ligarRelogio(true);
+        mostrarRelogio();
+      });
+  }
+
+  // 3, 2, 1, Valendo! (só quando tem tempo: o relógio começa a correr junto com a primeira pergunta)
+  async function contagem(r) {
+    var c = $('contagem');
+    var passos = ['3', '2', '1', 'Valendo!'];
+    c.hidden = false;
+    for (var i = 0; i < passos.length; i++) {
+      if (r !== rodada) break;
+      c.innerHTML = '<b' + (i === 3 ? ' class="txt"' : '') + '>' + passos[i] + '</b>';
+      som.bip(i === 3);
+      await espera(i === 3 ? 650 : 720);
+    }
+    c.hidden = true;
   }
 
   function perguntar(i) {
@@ -628,12 +686,6 @@ export const CLIENTE = String.raw`
     placar('Estado ' + (i + 1) + ' de ' + fila.length);
     pintarBolinhas();
     som.bip(false);
-    if (cfg.tempo) {
-      rel.resta = cfg.tempo;
-      rel.seg = -1;
-      ligarRelogio(true);
-      mostrarRelogio();
-    }
   }
 
   // ------------------------------------------------------------ tocar no mapa e confirmar
@@ -709,7 +761,8 @@ export const CLIENTE = String.raw`
   function responder() {
     if (estado !== 'jogando' || !sel || !pendente) return;
     var uf = sel, r = rodada;
-    rel.anda = false;
+    // o último nome no mapa para o relógio na hora (o tempo que sobrou fica na tela)
+    if (vez + 1 >= fila.length) pararRelogio();
     respostas[vez] = uf;
     var p = mapa.paths[uf];
     p.classList.remove('sel');
@@ -732,30 +785,24 @@ export const CLIENTE = String.raw`
     }, 500);
   }
 
-  // Acabou o tempo do estado da vez: ele fica sem resposta e o jogo segue.
-  function semResposta() {
-    if (estado !== 'jogando') return;
-    var r = rodada;
+  // Acabou o tempo antes do último nome: o que faltou fica sem resposta (conta como erro) e a
+  // conferência começa sozinha.
+  function tempoEsgotado() {
+    if (estado !== 'jogando' && estado !== 'trocando') return;
     if (sel) { mapa.paths[sel].classList.remove('sel'); sel = null; }
     if (pendente) { tirarRotulo(pendente); pendente = null; arrumarRotulos(); }
-    respostas[vez] = null;
-    estado = 'trocando';
-    var bt = $('confirmar');
-    bt.disabled = true;
-    bt.classList.remove('chama');
-    rotuloConfirmar('Acabou o tempo!');
-    setTimeout(function () {
-      if (r !== rodada) return;
-      if (vez + 1 < fila.length) perguntar(vez + 1); else tudoNoMapa();
-    }, 1300);
+    for (var i = 0; i < fila.length; i++) if (!respostas[i]) respostas[i] = null;
+    vez = fila.length;
+    $('ultimo').hidden = true;
+    pintarBolinhas();
+    conferir(true);
   }
 
   // Todos os nomes no mapa: falta só conferir.
   function tudoNoMapa() {
     estado = 'pronto';
     vez = fila.length;
-    rel.anda = false;
-    $('relogio').hidden = true;
+    pararRelogio();
     $('ultimo').hidden = true;
     mostrarCartao('Todos no mapa', 'Vamos conferir?');
     pulsarCartao();
@@ -769,28 +816,33 @@ export const CLIENTE = String.raw`
   }
 
   // ------------------------------------------------------------ conferir
-  // Um por um, na ordem em que foram postos; os errados ficam para o fim (suspense).
-  function conferir() {
-    if (estado !== 'pronto') return;
+  // Um por um, na ordem em que foram postos; os errados ficam para o fim (suspense) e, se o tempo
+  // acabou, os que faltaram vêm todos juntos por último.
+  function conferir(porTempo) {
+    if (estado !== 'pronto' && !porTempo) return;
     estado = 'conferindo';
-    var r = ++rodada, n = fila.length, certos = [], errados = [], i;
-    for (i = 0; i < n; i++) (respostas[i] === fila[i] ? certos : errados).push(i);
-    var ordem = certos.concat(errados);
+    var r = ++rodada, n = fila.length, certos = [], errados = [], faltou = [], i;
+    for (i = 0; i < n; i++) (respostas[i] === fila[i] ? certos : respostas[i] ? errados : faltou).push(i);
     acertos = 0;
     palco.classList.add('travado');
     var bt = $('confirmar');
     bt.disabled = true;
     bt.classList.remove('chama');
-    rotuloConfirmar('Conferindo...');
-    mostrarCartao('Conferindo', '...');
+    rotuloConfirmar(porTempo ? 'Tempo esgotado!' : 'Conferindo...');
+    mostrarCartao(porTempo ? 'Acabou o tempo' : 'Conferindo', porTempo ? 'Conferindo...' : '...', porTempo ? 'no' : '');
+    pulsarCartao();
     placar('0 acertos');
-    som.rufo(0.8);
-    var t = 950;
-    ordem.forEach(function (k) {
+    som.rufo(porTempo ? 1.3 : 0.8);
+    var t = porTempo ? 1600 : 950;
+    certos.concat(errados).forEach(function (k) {
       setTimeout(function () { if (r === rodada) revelar(k); }, t);
       t += respostas[k] === fila[k] ? (n > 10 ? 520 : 620) : 950;
     });
-    setTimeout(function () { if (r === rodada) fim(acertos === n); }, t + 500);
+    if (faltou.length) {
+      setTimeout(function () { if (r === rodada) revelarFaltou(faltou); }, t);
+      t += 950;
+    }
+    setTimeout(function () { if (r === rodada) fim(acertos === n, porTempo); }, t + 500);
   }
 
   function revelar(i) {
@@ -810,11 +862,19 @@ export const CLIENTE = String.raw`
     placar(acertos + (acertos === 1 ? ' acerto' : ' acertos'));
     if (certo) { som.certo(acertos); vibra(15); } else { som.errado(); vibra([40, 40, 80]); }
   }
+  // os que ficaram sem nome quando o tempo acabou: todos de uma vez
+  function revelarFaltou(lista) {
+    lista.forEach(function (i) { var b = $('bolinhas').children[i]; if (b) b.className = 'no'; });
+    mostrarCartao('Não deu tempo', lista.length === 1 ? 'Faltou 1' : 'Faltaram ' + lista.length, 'no');
+    pulsarCartao();
+    som.errado();
+    vibra([40, 40, 80]);
+  }
 
   // ------------------------------------------------------------ resultado
   function passaAVez() { return !ganhou && escada().length > 1; }
 
-  function fim(venceu) {
+  function fim(venceu, porTempo) {
     estado = 'fim';
     ganhou = venceu;
     var e = escada();
@@ -823,7 +883,7 @@ export const CLIENTE = String.raw`
     var n = fila.length;
     var card = $('resultado').firstChild, titulo = $('res-titulo');
     card.className = 'cartao res ' + (venceu ? 'ganhou' : 'perdeu');
-    $('res-acima').textContent = venceu ? 'Acertou os ' + n + '!' : 'Não foi dessa vez!';
+    $('res-acima').textContent = venceu ? 'Acertou os ' + n + '!' : porTempo ? 'Acabou o tempo!' : 'Não foi dessa vez!';
     titulo.innerHTML = venceu ? 'Ganhou <span class="tag">' + reais(valendo) + '</span>' : acertos + ' de ' + n;
     $('res-abaixo').textContent = venceu ? 'Todos os estados no lugar certo' : (acertos === 1 ? 'estado certo' : 'estados certos');
     $('res-prox').hidden = !passaAVez();
@@ -881,6 +941,7 @@ export const CLIENTE = String.raw`
     rodada++;
     estado = 'inicio';
     rel.anda = false;
+    rel.ativo = false;
     sel = null;
     acertos = 0;
     fila = [];
@@ -888,7 +949,7 @@ export const CLIENTE = String.raw`
     vez = 0;
     nasceuUF = null;
     ganhou = false;
-    ['resultado', 'pausa', 'nasceu'].forEach(function (id) { $(id).hidden = true; });
+    ['resultado', 'pausa', 'nasceu', 'contagem'].forEach(function (id) { $(id).hidden = true; });
     $('confete').innerHTML = '';
     limparRotulos();
     palco.classList.remove('travado');
@@ -968,19 +1029,22 @@ export const CLIENTE = String.raw`
     $('nivel-obs').textContent = nivelAtual().obs;
     $('primeiro-obs').textContent = cfg.primeiro
       ? 'Todo mundo começa por ' + POR_UF[cfg.primeiro].nome + ': dá para juntar na edição quem erra esse.'
-      : 'O primeiro estado também é sorteado.';
+      : 'Os estados e a ordem são sorteados para cada pessoa.';
     $('nasceu-obs').textContent = cfg.nasceu
       ? 'Antes de começar, você escolhe onde a pessoa nasceu: esse é o último estado.'
-      : 'O último estado também é sorteado.';
+      : 'O último também é sorteado.';
+    $('tempo-obs').textContent = cfg.tempo
+      ? 'A pessoa tem ' + textoTempo(cfg.tempo) + ' para pôr todos os nomes. O que faltar conta como erro.'
+      : 'Sem relógio: a pessoa pensa o quanto quiser.';
     $('som-btn').textContent = 'Som: ' + (cfg.som ? 'ligado' : 'desligado');
   }
 
   $('qtds').innerHTML = QTDS.map(function (v) { return '<button type="button" class="chip" data-qtd="' + v + '">' + v + '</button>'; }).join('');
   $('niveis').innerHTML = J.niveis.map(function (v) { return '<button type="button" class="chip" data-nivel="' + v.id + '">' + v.nome + '</button>'; }).join('');
-  $('primeiros').innerHTML = '<button type="button" class="chip" data-primeiro="PR">Paraná</button><button type="button" class="chip" data-primeiro="">Sorteado</button>';
-  $('nasceus').innerHTML = '<button type="button" class="chip" data-nasceu="1">Onde nasceu</button><button type="button" class="chip" data-nasceu="0">Sorteado</button>';
+  $('primeiros').innerHTML = '<button type="button" class="chip" data-primeiro="">Sorteado</button><button type="button" class="chip" data-primeiro="PR">Paraná</button>';
+  $('nasceus').innerHTML = '<button type="button" class="chip" data-nasceu="0">Sorteado</button><button type="button" class="chip" data-nasceu="1">Onde nasceu</button>';
   $('tempos').innerHTML = TEMPOS.map(function (t) {
-    return '<button type="button" class="chip" data-tempo="' + t + '">' + (t ? t + ' s' : 'Sem tempo') + '</button>';
+    return '<button type="button" class="chip" data-tempo="' + t + '">' + rotTempo(t) + '</button>';
   }).join('');
   $('sons').innerHTML = '<button type="button" class="chip" data-som="1">Ligado</button><button type="button" class="chip" data-som="0">Desligado</button>';
   $('sobes').innerHTML = SOBES.map(function (v) {
@@ -1094,7 +1158,7 @@ export const CLIENTE = String.raw`
   $('denovo').addEventListener('click', novoJogo);
   $('recomecar').addEventListener('click', novoJogo);
   $('menu-btn').addEventListener('click', function () {
-    if (estado === 'trocando' || estado === 'conferindo') return;
+    if (estado === 'trocando' || estado === 'conferindo' || estado === 'contagem') return;
     rel.anda = false;
     pintarAjustes();
     $('pausa').hidden = false;

@@ -368,16 +368,21 @@ revela um por um (os certos primeiro, os errados no fim) e o placar sobe. **Erro
 acertar todos. "Ver resposta" leva cada nome errado para o estado certo. Se um nome não cabe em cima do estado, ele
 vai para o lugar livre mais perto com uma linha até o estado (`arrumarRotulos` em `cliente.ts`).
 
-Padrão: 10 estados, sem tempo, nível Médio; o primeiro é sempre o **Paraná** (para juntar na edição quem erra o
-mesmo) e o último é **onde a pessoa nasceu** (escolhido antes de começar). Os do meio vão do mais fácil para o mais
-difícil, sem repetir os da pessoa anterior. O DF fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a
-pergunta seja o DF. Prêmio: **R$ 500, subindo R$ 100 a cada pessoa que erra, até R$ 1.000** (a escada do jogo dos
-órgãos; quem ganha zera).
+Tempo: cada pessoa tem **2 minutos** no total (padrão; relógio na tela e "Só 2 minutos" na abertura). Começa com
+3, 2, 1, "Valendo!" e para no último "É esse!". Se acabar antes, os que faltaram contam como erro e a conferência
+começa sozinha (os que faltaram aparecem juntos, no fim).
 
-Ajustes (quantos estados, nível, primeiro, último, tempo por estado, som e prêmio) ficam no `localStorage` (chave
-`jogo-estados-2`; a `jogo-estados-1` antiga é aproveitada, menos o prêmio) e valem pelo endereço:
-`/jogos/estados?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0`
-(`primeiro=sorteado` para sortear também o primeiro). A página tem `noindex`.
+Padrão: 10 estados, nível Médio, **sempre sorteados e em ordem sorteada**, sem repetir os da pessoa anterior. O DF
+fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a pergunta seja o DF. Prêmio: **R$ 500, subindo R$ 100
+a cada pessoa que erra, até R$ 1.000** (a escada do jogo dos órgãos; quem ganha zera). Nos ajustes ainda dá para fixar
+o primeiro (Paraná) e fazer o último ser onde a pessoa nasceu (escolhido antes de começar), mas o padrão é sortear.
+
+Ajustes (quantos estados, nível, primeiro, último, tempo, som e prêmio) ficam no `localStorage` (chave
+`jogo-estados-3`; as antigas `-2` e `-1` são aproveitadas, menos tempo, primeiro e último, e da `-1` também menos o
+prêmio) e valem pelo endereço:
+`/jogos/estados?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0`
+(`tempo` em segundos, `0` = sem tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu).
+A página tem `noindex`.
 
 ## Deploy
 

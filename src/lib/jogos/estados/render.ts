@@ -40,8 +40,8 @@ function montarPagina(): string {
 <div id="mapa" class="mapa"></div>
 <div id="nomes"><svg id="linhas" aria-hidden="true"></svg></div>
 <div id="painel">
-<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 500</b></div><div id="relogio" class="relogio" hidden><b>10</b><span>seg</span></div></div>
-<div id="pergunta" class="pergunta"><p id="ultimo" class="ultimo" hidden>O último: onde você nasceu</p><span class="rot-p">Ache no mapa</span><b id="nome-uf"><span>Paraná</span></b></div>
+<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 500</b></div><div id="relogio" class="relogio longo" hidden><b>2:00</b><span>min</span></div></div>
+<div id="pergunta" class="pergunta"><p id="ultimo" class="ultimo" hidden>O último: onde você nasceu</p><span class="rot-p">Ache no mapa</span><b id="nome-uf"><span>?</span></b></div>
 <div class="progresso"><b id="placar"><span>0 de 10</span></b><div id="bolinhas" class="bolinhas"></div></div>
 <div class="base-painel"><button id="menu-btn" class="rd" type="button" aria-label="Pausar">${IC_PAUSA}</button><button id="confirmar" class="bt bt-verde" type="button" disabled><span>Toque no mapa</span></button></div>
 </div>
@@ -50,7 +50,7 @@ function montarPagina(): string {
 <section id="inicio" class="tela">
 <div class="ini-txt">
 <h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 500</span><br>você acha<br><span id="ini-qtd">10</span> estados<br><span class="faixa">no mapa?</span></h1>
-<div id="regras" class="regras"><span id="regra-tempo" class="regra" hidden>${IC_RELOGIO}<b>10 s por estado</b></span><span class="regra erro">${IC_X}<b>Errou um, perdeu</b></span></div>
+<div id="regras" class="regras"><span id="regra-tempo" class="regra">${IC_RELOGIO}<b>Só 2 minutos</b></span><span class="regra erro">${IC_X}<b>Errou um, perdeu</b></span></div>
 <button id="comecar" class="bt bt-verde bt-g" type="button">Começar</button>
 </div>
 <div id="ini-arte" class="ini-arte"></div>
@@ -76,6 +76,7 @@ function montarPagina(): string {
 <div class="lin"><span class="rot">Último</span><div class="chips" id="nasceus"></div></div>
 <p class="obs" id="nasceu-obs"></p>
 <div class="lin"><span class="rot">Tempo</span><div class="chips" id="tempos"></div></div>
+<p class="obs" id="tempo-obs"></p>
 <div class="lin"><span class="rot">Som</span><div class="chips" id="sons"></div></div>
 </div>
 <div class="painel fora" id="painel-premio">
@@ -105,6 +106,7 @@ function montarPagina(): string {
 <div class="par"><button id="ver" class="bt" type="button">Ver resposta</button><button id="denovo" class="bt bt-verde" type="button">Jogar de novo</button></div>
 </div></div>
 
+<div id="contagem" class="contagem" hidden></div>
 <div id="confete"></div>
 </div>
 <noscript><p style="padding:2rem;font:700 1.2rem system-ui">Ative o JavaScript para jogar.</p></noscript>

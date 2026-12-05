@@ -92,8 +92,10 @@ text-align:center;transform:rotate(-4deg);margin-left:6px}
 .relogio{width:150px;height:150px;margin-right:6px;background:var(--papel);border:5px solid var(--tinta);border-radius:50%;box-shadow:0 7px 0 var(--tinta);
 display:grid;place-content:center;text-align:center;transform:rotate(5deg);flex:none}
 .relogio b{display:block;font-size:72px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.relogio.longo b{font-size:52px}
 .relogio span{display:block;margin-top:2px;font-size:17px;letter-spacing:.12em}
 .relogio.aperto{background:var(--vermelho);color:var(--papel);animation:aperto 1s ease-in-out infinite}
+.relogio.zerado{background:var(--vermelho);color:var(--papel)}
 @keyframes aperto{0%,100%{transform:rotate(5deg) scale(1)}50%{transform:rotate(5deg) scale(1.1)}}
 .pergunta{background:var(--papel);border:5px solid var(--tinta);border-radius:34px;box-shadow:0 10px 0 var(--tinta);padding:28px 30px 34px}
 .pergunta.nova{animation:nova .4s cubic-bezier(.2,1.3,.4,1)}
@@ -133,6 +135,10 @@ white-space:nowrap;display:inline-grid;place-items:center;transition:transform .
 #confirmar.chama{animation:chama 1s ease-in-out infinite}
 @keyframes chama{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 
+.contagem{position:absolute;left:0;top:0;width:100%;height:100%;z-index:2500;display:grid;place-items:center;background:rgba(27,29,77,.45)}
+.contagem b{font-size:440px;color:var(--papel);-webkit-text-stroke:14px var(--tinta);paint-order:stroke fill;animation:conta .7s cubic-bezier(.2,1.4,.4,1)}
+.contagem b.txt{font-size:230px;color:var(--ouro)}
+@keyframes conta{0%{transform:scale(.3);opacity:0}45%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:1}}
 #confete{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3500;pointer-events:none;overflow:hidden}
 #confete i{position:absolute;top:-40px;display:block;border:2px solid var(--tinta)}
 
