@@ -7,7 +7,7 @@ export const CSS = String.raw`
 [hidden]{display:none!important}
 /* Palco deitado: painel da pergunta à esquerda, mapa do Brasil à direita. */
 :root{--tinta:#1b1d4d;--papel:#fff;--sol-claro:#ffe27a;--sol:#ffcc33;--sol-escuro:#ffbe1c;--verde:#12b56d;--vermelho:#ff3b55;--ouro:#ffd84d;
---apagado:#ffe9a3;--linha:#e7e9f7;--foco:#2f6df6;--norte:#bfe9cf;--nordeste:#ffd3b0;--co:#fff0a8;--sudeste:#c9dcff;--sul:#e3cdf7;
+--apagado:#ffe9a3;--linha:#e7e9f7;--foco:#2f6df6;--certo:#c9f5df;--erro:#ffd3da;--marcado:#cfdcff;--norte:#bfe9cf;--nordeste:#ffd3b0;--co:#fff0a8;--sudeste:#c9dcff;--sul:#e3cdf7;
 --fonte:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--sol)}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
@@ -38,6 +38,7 @@ h1,h2,p{margin:0}
 #mapa svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 7px 0 rgba(27,29,77,.2))}
 .uf{fill:var(--papel);stroke:var(--tinta);stroke-width:2.6;stroke-linejoin:round;fill-rule:evenodd;cursor:pointer;transition:fill .15s}
 .uf.sel{fill:var(--ouro);stroke-width:4.5}
+.uf.marcado{fill:var(--marcado)}
 .uf.ok{fill:var(--verde)}
 .uf.no{fill:var(--vermelho);stroke-width:4.5}
 .uf.era{fill:var(--verde);stroke-width:4.5;animation:pisca .55s ease-in-out 4}
@@ -54,22 +55,32 @@ fill:var(--papel);stroke:var(--tinta);stroke-width:5px;paint-order:stroke fill;s
 .final .uf.r-sudeste:not(.ok):not(.no):not(.era){fill:var(--sudeste)}
 .final .uf.r-sul:not(.ok):not(.no):not(.era){fill:var(--sul)}
 .final .siglas text{display:block;fill:var(--tinta);stroke:none}
-.final .siglas text.forte{fill:var(--papel);stroke:var(--tinta)}
+.final .siglas text.oculta{display:none}
 
-/* balões com o nome do estado, por cima do mapa */
-#baloes{position:absolute;left:0;top:0;width:100%;height:100%;z-index:20;pointer-events:none}
-.balao{position:absolute;left:0;top:0;width:0;height:0;transform:translate(var(--x),var(--y))}
-.balao b{position:absolute;left:var(--dx,0px);transform:translateX(-50%);white-space:nowrap;padding:12px 24px 14px;border:5px solid var(--tinta);border-radius:20px;
-box-shadow:0 7px 0 var(--tinta);font-size:36px;color:var(--papel);text-align:center;animation:entra .3s cubic-bezier(.2,1.3,.4,1)}
-.balao small{display:block;margin-bottom:6px;font-size:19px;letter-spacing:.12em}
-.balao.no b{background:var(--vermelho)}
-.balao.era b{background:var(--verde)}
-/* acima ou abaixo do estado, com uma ponta que aponta para ele */
-.balao.cima b{bottom:30px}
-.balao.baixo b{top:30px}
-.balao b::after{content:"";position:absolute;left:calc(50% - var(--dx,0px));width:24px;height:24px;margin-left:-12px;background:inherit;transform:rotate(45deg)}
-.balao.cima b::after{bottom:-15px;border-right:5px solid var(--tinta);border-bottom:5px solid var(--tinta)}
-.balao.baixo b::after{top:-15px;border-left:5px solid var(--tinta);border-top:5px solid var(--tinta)}
+/* nomes no mapa: cada um no estado onde a pessoa tocou */
+#nomes{position:absolute;left:0;top:0;width:100%;height:100%;z-index:20;pointer-events:none}
+#linhas{position:absolute;left:0;top:0;overflow:visible;transition:opacity .25s}
+#linhas.esconde{opacity:0;transition:none}
+#linhas line{stroke:var(--tinta);stroke-width:4;stroke-linecap:round}
+#linhas circle{fill:var(--tinta);stroke:var(--papel);stroke-width:3}
+.rotulo{position:absolute;left:0;top:0;width:0;height:0;transform:translate(var(--x),var(--y));transition:transform .45s cubic-bezier(.3,.1,.2,1)}
+.rotulo.sem{transition:none}
+.rotulo b{position:absolute;left:0;top:0;display:block;width:max-content;max-width:calc(230px * var(--k,1));transform:translate(-50%,-50%);padding:7px 13px 9px;border:4px solid var(--tinta);
+border-radius:14px;background:var(--papel);box-shadow:0 5px 0 var(--tinta);font-size:calc(25px * var(--k,1));line-height:1.04;text-align:center;white-space:normal}
+.rotulo.pendente b{background:var(--ouro);border-style:dashed;box-shadow:none}
+/* no mapa final cabem mais coisas (nomes e siglas): letra um pouco menor */
+#nomes.final .rotulo b{font-size:calc(22px * var(--k,1));padding:6px 11px 8px;max-width:calc(200px * var(--k,1))}
+.rotulo.ok b,.rotulo.era b{background:var(--verde);color:var(--papel)}
+.rotulo.no b{background:var(--vermelho);color:var(--papel)}
+.rotulo.ok b,.rotulo.no b{animation:pulo .5s cubic-bezier(.3,1.5,.5,1)}
+.rotulo.treme b{animation:treme .45s linear}
+.rotulo .mk{position:absolute;right:-17px;top:-17px;width:36px;height:36px;border-radius:50%;border:4px solid var(--tinta);display:none;place-items:center}
+.rotulo.ok .mk{display:grid;background:var(--verde)}
+.rotulo.no .mk{display:grid;background:var(--vermelho)}
+.rotulo .ic{display:none;width:20px;height:20px;fill:none;stroke:var(--papel);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.rotulo.ok .ic-ok,.rotulo.no .ic-no{display:block}
+@keyframes pulo{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1)}}
+@keyframes treme{0%,100%{transform:translate(-50%,-50%)}20%{transform:translate(calc(-50% - 10px),-50%)}40%{transform:translate(calc(-50% + 10px),-50%)}60%{transform:translate(calc(-50% - 7px),-50%)}80%{transform:translate(calc(-50% + 6px),-50%)}}
 
 /* ------------------------------------------------ painel da pergunta */
 #painel{position:absolute;left:28px;top:0;bottom:0;width:var(--pw,560px);z-index:3;display:flex;flex-direction:column;justify-content:space-between;padding:32px 0 40px}
@@ -86,6 +97,8 @@ display:grid;place-content:center;text-align:center;transform:rotate(5deg);flex:
 @keyframes aperto{0%,100%{transform:rotate(5deg) scale(1)}50%{transform:rotate(5deg) scale(1.1)}}
 .pergunta{background:var(--papel);border:5px solid var(--tinta);border-radius:34px;box-shadow:0 10px 0 var(--tinta);padding:28px 30px 34px}
 .pergunta.nova{animation:nova .4s cubic-bezier(.2,1.3,.4,1)}
+.pergunta.ok{background:var(--certo)}
+.pergunta.no{background:var(--erro)}
 @keyframes nova{0%{transform:scale(.94)}100%{transform:scale(1)}}
 .rot-p{display:block;font-size:26px;letter-spacing:.12em;opacity:.65}
 #nome-uf{display:block;margin-top:14px;font-size:96px;line-height:1.05;white-space:nowrap}
@@ -96,6 +109,8 @@ display:grid;place-content:center;text-align:center;transform:rotate(5deg);flex:
 .bolinhas{display:flex;flex-wrap:nowrap;gap:8px}
 .bolinhas i{width:24px;height:24px;border-radius:50%;border:4px solid var(--tinta);background:var(--papel);transition:background-color .2s,transform .2s}
 .bolinhas i.vez{background:var(--ouro);transform:scale(1.2)}
+.bolinhas i.feito{background:var(--tinta)}
+.bolinhas i.pulou{background:var(--linha)}
 .bolinhas i.ok{background:var(--verde)}
 .bolinhas i.no{background:var(--vermelho)}
 .base-painel{display:flex;align-items:center;gap:22px}

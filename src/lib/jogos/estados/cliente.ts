@@ -40,22 +40,24 @@ export const CLIENTE = String.raw`
   J.ufs.forEach(function (u) { POR_UF[u.uf] = u; });
   var TODAS = J.ufs.map(function (u) { return u.uf; }).filter(function (uf) { return uf !== 'DF'; });
 
-  var IC_OK = '<svg class="ic" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
+  var IC_OK = '<svg class="ic ic-ok" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
+  var IC_NO = '<svg class="ic ic-no" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   // ------------------------------------------------------------ ajustes salvos
   var PREMIOS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 5000, 10000];
   var SOBES = [0, 50, 100, 200, 500];
   var QTDS = [5, 8, 10, 12, 15];
   var TEMPOS = [0, 5, 10, 15, 20];
-  var GUARDA = 'jogo-estados-1';
-  // premio = quanto vale; com "sobe", quem erra passa a vez e a próxima pessoa joga valendo mais, até "teto"
+  var GUARDA = 'jogo-estados-2';
+  // premio = quanto vale para a primeira pessoa; quem erra passa a vez e a próxima pessoa joga
+  //   valendo "sobe" a mais, até "teto" (500, 600, ... 1.000)
   // qtd = quantos estados; primeiro = UF que abre todas as rodadas ('' = sorteado)
   // nasceu = o último estado é onde a pessoa nasceu; tempo = segundos para cada estado (0 = sem tempo)
-  var cfg = { premio: 1000, sobe: 0, teto: 1000, qtd: 10, nivel: 'medio', primeiro: 'PR', nasceu: true, tempo: 0, som: true };
+  var cfg = { premio: 500, sobe: 100, teto: 1000, qtd: 10, nivel: 'medio', primeiro: 'PR', nasceu: true, tempo: 0, som: true };
 
   var MAX_DEGRAUS = 12;
   function normalizarEscada() {
-    cfg.premio = limita(Math.round(cfg.premio) || 1000, 1, 1000000);
+    cfg.premio = limita(Math.round(cfg.premio) || 500, 1, 1000000);
     cfg.sobe = limita(Math.round(cfg.sobe) || 0, 0, 1000000);
     cfg.teto = limita(Math.round(cfg.teto) || cfg.premio, 1, 100000000);
     if (cfg.sobe > 0) cfg.teto = Math.min(cfg.teto, cfg.premio + (MAX_DEGRAUS - 1) * cfg.sobe);
@@ -76,10 +78,15 @@ export const CLIENTE = String.raw`
   (function () {
     try {
       var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null');
+      if (!salvo) {
+        // ajustes da primeira versão: aproveita tudo, menos o prêmio (agora começa em R$ 500 e sobe)
+        salvo = JSON.parse(localStorage.getItem('jogo-estados-1') || 'null');
+        if (salvo) { delete salvo.premio; delete salvo.sobe; delete salvo.teto; }
+      }
       if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=1000&sobe=0&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0
+    // ?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0
     try {
       var q = new URLSearchParams(location.search), n;
       n = parseInt(q.get('premio'), 10); if (n > 0 && n <= 1000000) cfg.premio = n;
@@ -234,11 +241,12 @@ export const CLIENTE = String.raw`
   }
 
   // ------------------------------------------------------------ estado
-  var estado = 'inicio';      // inicio | nasceu | jogando | julgando | fim
+  var estado = 'inicio';      // inicio | nasceu | trocando | jogando | pronto | conferindo | fim
   var rodada = 0;             // muda a cada jogo: cancela o que estiver agendado
-  var fila = [];              // UFs da rodada, em ordem
-  var vez = 0;                // índice do estado da vez
-  var acertos = 0;
+  var fila = [];              // UFs pedidas, em ordem
+  var respostas = [];         // onde a pessoa pôs cada nome (null = acabou o tempo)
+  var vez = 0;                // índice da pergunta da vez
+  var acertos = 0;            // só é contado na conferência, no fim
   var sel = null;             // UF tocada (ainda não confirmada)
   var nasceuUF = null;
   var ganhou = false;
@@ -247,7 +255,7 @@ export const CLIENTE = String.raw`
   function regiaoSlug(r) { return { 'Norte': 'norte', 'Nordeste': 'nordeste', 'Centro-Oeste': 'co', 'Sudeste': 'sudeste', 'Sul': 'sul' }[r] || 'co'; }
   function tamSigla(u) { return u.area > 15000 ? 34 : u.area > 6000 ? 28 : u.area > 2000 ? 21 : 15; }
 
-  // O mapa: um <path> por UF e, por cima, as siglas (escondidas até o estado ser achado).
+  // O mapa: um <path> por UF e, por cima, as siglas (só aparecem no mapa final).
   function svgMapa(comSiglas) {
     var h = '<svg viewBox="0 0 ' + J.w + ' ' + J.h + '" aria-hidden="true"><g class="ufs">';
     J.ufs.forEach(function (u) {
@@ -278,7 +286,7 @@ export const CLIENTE = String.raw`
   function arrumar() {
     if (!G.W) return;
     var W = G.W;
-    var pw = Math.max(540, Math.round(W * 0.34));
+    var pw = Math.max(470, Math.round(W * 0.34));
     palco.style.setProperty('--pw', pw + 'px');
     var livre = W - MARGEM - pw - 40 - MARGEM;
     var s = Math.min(livre / J.w, 950 / J.h);
@@ -291,67 +299,124 @@ export const CLIENTE = String.raw`
     el.style.top = mapa.y + 'px';
     el.style.width = mw + 'px';
     el.style.height = mh + 'px';
+    // nomes do tamanho do mapa: em telas mais quadradas o mapa fica menor, e os nomes também
+    $('nomes').style.setProperty('--k', limita(s / 0.95, 0.72, 1).toFixed(3));
     encaixar($('nome-uf'), pw - 70, 96, 30);
     encaixar($('placar'), pw - 20, 56, 30);
     encaixar($('confirmar'), pw - 64 - 22 - 40, 48, 22);
-    posicionarBaloes();
+    arrumarRotulos();
   }
 
-  // ------------------------------------------------------------ balões com o nome do estado
-  // lado = 'cima' ou 'baixo' do ponto do estado
-  function balao(uf, tipo, lado, titulo, nome) {
-    var el = cria('div', 'balao ' + tipo + ' ' + lado, '<b><small>' + titulo + '</small>' + nome + '</b>');
-    el.setAttribute('data-lado', lado);
-    el.setAttribute('data-uf', uf);
-    $('baloes').appendChild(el);
-    posicionarBaloes();
-    return el;
+  // ------------------------------------------------------------ nomes no mapa
+  // O nome de cada pergunta fica no estado onde a pessoa tocou, certo ou errado: o jogo não
+  // diz nada até a conferência, no fim. Se o nome não couber em cima do estado (estados
+  // pequenos e vizinhos), vai para o lugar livre mais perto, com uma linha até o estado.
+  var rotulos = [];           // { i: pergunta, uf: estado onde está, el, pend: ainda não confirmado }
+  var pendente = null;        // o nome da vez, no estado tocado, antes do "É esse!"
+
+  function novoRotulo(i, uf, classe) {
+    var el = cria('div', 'rotulo sem' + (classe ? ' ' + classe : ''), '<b>' + POR_UF[fila[i]].nome + '<i class="mk">' + IC_OK + IC_NO + '</i></b>');
+    $('nomes').appendChild(el);
+    var r = { i: i, uf: uf, el: el, pend: false };
+    rotulos.push(r);
+    return r;
   }
-  function posicionarBaloes() {
-    var caixas = [].slice.call($('baloes').children).map(function (b) {
-      var u = POR_UF[b.getAttribute('data-uf')];
-      var x = mapa.x + u.lx * mapa.s, y = mapa.y + u.ly * mapa.s;
-      var w = b.firstChild.offsetWidth, h = b.firstChild.offsetHeight, dx = 0;
-      // não deixa o balão sair do palco pelos lados...
-      if (x - w / 2 < 12) dx = 12 - (x - w / 2);
-      if (x + w / 2 > G.W - 12) dx = (G.W - 12) - (x + w / 2);
-      // ...nem por cima ou por baixo (aí ele vai para o outro lado do estado)
-      var lado = b.getAttribute('data-lado');
-      if (lado === 'cima' && y - 30 - h < 8) lado = 'baixo';
-      else if (lado === 'baixo' && y + 30 + h > 992) lado = 'cima';
-      return { b: b, x: x, y: y, w: w, h: h, dx: dx, lado: lado, oy: 0 };
-    });
-    function topo(c) { return (c.lado === 'cima' ? c.y - 30 - c.h : c.y + 30) + c.oy; }
-    function cabe(c) { var t = topo(c); return t >= 8 && t + c.h <= 992; }
-    function bate(a, c) {
-      var ax = a.x + a.dx - a.w / 2, cx = c.x + c.dx - c.w / 2;
-      return !(ax + a.w + 10 <= cx || cx + c.w + 10 <= ax || topo(a) + a.h + 10 <= topo(c) || topo(c) + c.h + 10 <= topo(a));
-    }
-    function vira(c) { c.lado = c.lado === 'cima' ? 'baixo' : 'cima'; }
-    // Os dois balões bateram (estados vizinhos): primeiro tenta trocar um deles de lado;
-    // se não der, afasta o de cima para cima (ou o de baixo para baixo).
-    if (caixas.length === 2 && bate(caixas[0], caixas[1])) {
-      var a = caixas[0], c = caixas[1], resolvido = false;
-      [c, a].forEach(function (k) {
-        if (resolvido) return;
-        vira(k);
-        if (cabe(k) && !bate(a, c)) resolvido = true; else vira(k);
-      });
-      if (!resolvido) {
-        var alto = topo(a) <= topo(c) ? a : c, baixo = alto === a ? c : a;
-        var precisa = topo(alto) + alto.h + 10 - topo(baixo);
-        if (topo(alto) - precisa >= 8) alto.oy -= precisa; else baixo.oy += precisa;
+  function tirarRotulo(r) {
+    r.el.remove();
+    rotulos = rotulos.filter(function (x) { return x !== r; });
+  }
+  // nome já confirmado em cima deste estado
+  function rotuloEm(uf) {
+    for (var k = 0; k < rotulos.length; k++) if (rotulos[k].uf === uf && !rotulos[k].pend) return rotulos[k];
+    return null;
+  }
+  function rotuloDa(i) {
+    for (var k = 0; k < rotulos.length; k++) if (rotulos[k].i === i) return rotulos[k];
+    return null;
+  }
+  function ancora(uf) {
+    var u = POR_UF[uf];
+    return { x: mapa.x + u.lx * mapa.s, y: mapa.y + u.ly * mapa.s };
+  }
+
+  // Linha do ponto do estado até a borda mais perto do nome (null: o nome está em cima do ponto).
+  function segmento(a, box) {
+    if (a.x >= box.l + 4 && a.x <= box.r - 4 && a.y >= box.t + 4 && a.y <= box.b - 4) return null;
+    return { x1: a.x, y1: a.y, x2: limita(a.x, box.l, box.r), y2: limita(a.y, box.t, box.b) };
+  }
+  function pontosDe(sg) {
+    var v = [];
+    for (var q = 1; q < 12; q++) v.push({ x: sg.x1 + (sg.x2 - sg.x1) * q / 12, y: sg.y1 + (sg.y2 - sg.y1) * q / 12 });
+    return v;
+  }
+  function cobre(box, pt, m) { return pt.x > box.l - m && pt.x < box.r + m && pt.y > box.t - m && pt.y < box.b + m; }
+
+  function arrumarRotulos() {
+    if (!G.W) return;
+    var pw = parseFloat(palco.style.getPropertyValue('--pw')) || 560;
+    var minX = MARGEM + pw + 14, maxX = G.W - 10, minY = 8, maxY = 992, folga = 8;
+    var final = $('mapa').classList.contains('final');
+    // Durante o jogo, na ordem em que foram postos (o da vez por último): um nome novo não mexe
+    // nos outros. No mapa final, dos estados maiores para os menores: os grandes ficam com o nome
+    // em cima e os pequenos procuram lugar em volta.
+    var ordem = rotulos.slice().sort(final
+      ? function (a, b) { return POR_UF[b.uf].area - POR_UF[a.uf].area; }
+      : function (a, b) { return (a.pend ? 1 : 0) - (b.pend ? 1 : 0) || a.i - b.i; });
+    var ancoras = ordem.map(function (r) { return ancora(r.uf); });
+    // no mapa final, os nomes também desviam das siglas dos outros estados
+    var siglas = [];
+    if (final) J.ufs.forEach(function (u) { if (!rotulos.some(function (r) { return r.uf === u.uf; })) siglas.push(ancora(u.uf)); });
+    var postos = [], segs = [], linhas = '';
+    ordem.forEach(function (r, k) {
+      var a = ancoras[k], w = r.el.firstChild.offsetWidth, h = r.el.firstChild.offsetHeight;
+      var sx = (w + folga) / 2, sy = (h + folga) / 2, cands = [], gx, gy;
+      for (gx = -6; gx <= 6; gx++) for (gy = -6; gy <= 6; gy++) cands.push([gx * sx, gy * sy, Math.sqrt(gx * sx * gx * sx + gy * sy * gy * sy * 1.3)]);
+      cands.sort(function (p, q) { return p[2] - q[2]; });
+      var esc = null;
+      // primeiro com todas as regras; se não couber, vai afrouxando
+      for (var rigor = 2; rigor >= 0 && !esc; rigor--) {
+        for (var c = 0; c < cands.length && !esc; c++) {
+          var cx = a.x + cands[c][0], cy = a.y + cands[c][1];
+          var box = { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
+          if (box.l < minX || box.r > maxX || box.t < minY || box.b > maxY) continue;
+          if (!postos.every(function (o) { return box.r + folga <= o.l || o.r + folga <= box.l || box.b + folga <= o.t || o.b + folga <= box.t; })) continue;
+          // não cobre o ponto de outro nome: cada linha tem que apontar para o estado dela
+          if (rigor >= 1 && !ancoras.every(function (o, j) { return j === k || !cobre(box, o, 8); })) continue;
+          if (rigor >= 2) {
+            if (siglas.some(function (o) { return cobre(box, o, 6); })) continue;
+            // a linha deste nome não passa por baixo de outro nome, e este nome não tapa linhas
+            var sg = segmento(a, box);
+            if (sg && postos.some(function (o) { return pontosDe(sg).some(function (pt) { return cobre(o, pt, -2); }); })) continue;
+            if (segs.some(function (o) { return pontosDe(o).some(function (pt) { return cobre(box, pt, 2); }); })) continue;
+          }
+          esc = { x: cx, y: cy, box: box };
+        }
       }
-    }
-    caixas.forEach(function (k) {
-      k.b.style.setProperty('--x', k.x + 'px');
-      k.b.style.setProperty('--y', (k.y + k.oy) + 'px');
-      k.b.style.setProperty('--dx', k.dx + 'px');
-      k.b.classList.remove('cima', 'baixo');
-      k.b.classList.add(k.lado);
+      if (!esc) esc = { x: a.x, y: a.y, box: { l: a.x - w / 2, t: a.y - h / 2, r: a.x + w / 2, b: a.y + h / 2 } };
+      postos.push(esc.box);
+      r.el.style.setProperty('--x', esc.x + 'px');
+      r.el.style.setProperty('--y', esc.y + 'px');
+      var linha = segmento(a, esc.box);
+      if (linha) {
+        segs.push(linha);
+        linhas += '<line x1="' + linha.x1.toFixed(1) + '" y1="' + linha.y1.toFixed(1) + '" x2="' + linha.x2.toFixed(1) + '" y2="' + linha.y2.toFixed(1) + '"/>' +
+          '<circle cx="' + a.x.toFixed(1) + '" cy="' + a.y.toFixed(1) + '" r="7"/>';
+      }
     });
+    var svg = $('linhas');
+    svg.setAttribute('viewBox', '0 0 ' + G.W + ' 1000');
+    svg.setAttribute('width', G.W);
+    svg.setAttribute('height', 1000);
+    svg.innerHTML = linhas;
+    // um nome novo aparece direto no lugar; depois disso, mudar de lugar é animado
+    requestAnimationFrame(function () { rotulos.forEach(function (r) { r.el.classList.remove('sem'); }); });
   }
-  function limparBaloes() { $('baloes').innerHTML = ''; }
+  function limparRotulos() {
+    rotulos.forEach(function (r) { r.el.remove(); });
+    rotulos = [];
+    pendente = null;
+    $('linhas').innerHTML = '';
+  }
 
   // ------------------------------------------------------------ sorteio dos estados
   function lerRecentes() {
@@ -415,20 +480,35 @@ export const CLIENTE = String.raw`
     ajustarTitulo();
   }
 
-  function pintarPlacar() {
-    var n = fila.length;
-    $('placar').firstChild.textContent = acertos + ' de ' + n;
+  function placar(texto) {
+    $('placar').firstChild.textContent = texto;
     encaixar($('placar'), (parseFloat(palco.style.getPropertyValue('--pw')) || 560) - 20, 56, 30);
-    var bs = $('bolinhas');
+  }
+  // Bolinhas: durante o jogo só mostram quantos nomes já foram postos (nada de certo ou errado).
+  function pintarBolinhas() {
+    var n = fila.length, bs = $('bolinhas');
     if (bs.children.length !== n) {
       var h = '';
       for (var i = 0; i < n; i++) h += '<i></i>';
       bs.innerHTML = h;
     }
     for (var j = 0; j < n; j++) {
-      var cls = j < acertos ? 'ok' : (j === vez && estado === 'jogando') ? 'vez' : '';
-      if (bs.children[j].className !== 'no') bs.children[j].className = cls;
+      bs.children[j].className = j < vez ? (respostas[j] ? 'feito' : 'pulou') : (j === vez && estado === 'jogando') ? 'vez' : '';
     }
+  }
+  // Cartão da esquerda: a pergunta da vez, a conferência e o resumo do fim.
+  function mostrarCartao(rot, nome, classe) {
+    var card = $('pergunta');
+    card.className = 'pergunta' + (classe ? ' ' + classe : '');
+    card.querySelector('.rot-p').textContent = rot;
+    $('nome-uf').innerHTML = '<span>' + nome + '</span>';
+    encaixar($('nome-uf'), (parseFloat(palco.style.getPropertyValue('--pw')) || 560) - 70, 96, 30);
+  }
+  function pulsarCartao() {
+    var card = $('pergunta');
+    card.classList.remove('nova');
+    void card.offsetWidth;
+    card.classList.add('nova');
   }
 
   // Tela inicial: só o essencial, grande, para ler no vídeo.
@@ -502,8 +582,7 @@ export const CLIENTE = String.raw`
     if (rel.resta <= 0) {
       rel.anda = false;
       som.alarme();
-      if (sel) { mapa.paths[sel].classList.remove('sel'); sel = null; }
-      errou(null);
+      semResposta();
     }
   }, 100);
 
@@ -524,12 +603,14 @@ export const CLIENTE = String.raw`
     nasceuUF = uf;
     $('nasceu').hidden = true;
     montarFila();
+    respostas = [];
     acertos = 0;
+    vez = 0;
     var r = ++rodada;
     estado = 'trocando';
     $('inicio').classList.add('saiu');
     palco.classList.remove('inicio');
-    pintarPlacar();
+    pintarBolinhas();
     setTimeout(function () { if (r === rodada) perguntar(0); }, 450);
   }
 
@@ -537,20 +618,15 @@ export const CLIENTE = String.raw`
     vez = i;
     sel = null;
     estado = 'jogando';
-    var uf = fila[i];
-    $('nome-uf').innerHTML = '<span>' + POR_UF[uf].nome + '</span>';
+    mostrarCartao('Ache no mapa', POR_UF[fila[i]].nome);
     $('ultimo').hidden = !(nasceuUF && i === fila.length - 1);
-    var pw = parseFloat(palco.style.getPropertyValue('--pw')) || 560;
-    encaixar($('nome-uf'), pw - 70, 96, 30);
-    var card = $('pergunta');
-    card.classList.remove('nova');
-    void card.offsetWidth;
-    card.classList.add('nova');
+    pulsarCartao();
     var bt = $('confirmar');
     bt.disabled = true;
     bt.className = 'bt bt-verde';
     rotuloConfirmar('Toque no mapa');
-    pintarPlacar();
+    placar('Estado ' + (i + 1) + ' de ' + fila.length);
+    pintarBolinhas();
     som.bip(false);
     if (cfg.tempo) {
       rel.resta = cfg.tempo;
@@ -586,9 +662,29 @@ export const CLIENTE = String.raw`
     if (!uf) return;
     // o DF é minúsculo e fica dentro de Goiás: tocar nele vale como Goiás, a não ser que o DF seja a pergunta
     if (uf === 'DF' && fila[vez] !== 'DF') uf = 'GO';
-    if (mapa.paths[uf].classList.contains('ok')) return;
+    var dono = rotuloEm(uf);
+    if (dono) {
+      // um nome por estado: esse já recebeu outro nome
+      dono.el.classList.remove('treme');
+      void dono.el.offsetWidth;
+      dono.el.classList.add('treme');
+      som.trava();
+      vibra(30);
+      avisarBotao('Esse já tem nome');
+      return;
+    }
     selecionar(uf);
   });
+
+  var aviso = 0;
+  function avisarBotao(texto) {
+    var r = rodada;
+    rotuloConfirmar(texto);
+    clearTimeout(aviso);
+    aviso = setTimeout(function () {
+      if (r === rodada && estado === 'jogando') rotuloConfirmar(sel ? 'É esse!' : 'Toque no mapa');
+    }, 1400);
+  }
 
   function selecionar(uf) {
     if (sel) mapa.paths[sel].classList.remove('sel');
@@ -596,64 +692,123 @@ export const CLIENTE = String.raw`
     var p = mapa.paths[uf];
     p.classList.add('sel');
     p.parentNode.appendChild(p);       // por cima dos vizinhos: o contorno grosso aparece inteiro
+    // o nome da vez aparece no estado tocado (tracejado até o "É esse!")
+    if (!pendente) { pendente = novoRotulo(vez, uf, 'pendente'); pendente.pend = true; }
+    else pendente.uf = uf;
+    arrumarRotulos();
     som.pega();
     vibra(8);
+    clearTimeout(aviso);
     var bt = $('confirmar');
     bt.disabled = false;
     bt.classList.add('chama');
     rotuloConfirmar('É esse!');
   }
 
+  // "É esse!": o nome fica naquele estado, sem dizer se está certo.
   function responder() {
-    if (estado !== 'jogando' || !sel) return;
-    var uf = sel, certo = fila[vez], r = rodada;
-    estado = 'julgando';
+    if (estado !== 'jogando' || !sel || !pendente) return;
+    var uf = sel, r = rodada;
     rel.anda = false;
+    respostas[vez] = uf;
+    var p = mapa.paths[uf];
+    p.classList.remove('sel');
+    p.classList.add('marcado');
+    pendente.el.classList.remove('pendente');
+    pendente.pend = false;
+    pendente = null;
     sel = null;
-    mapa.paths[uf].classList.remove('sel');
+    estado = 'trocando';
     var bt = $('confirmar');
     bt.disabled = true;
     bt.classList.remove('chama');
-    if (uf !== certo) { errou(uf); return; }
-    acertos++;
-    mapa.paths[uf].classList.add('ok');
-    mapa.siglas[uf].classList.add('on', 'forte');
-    rotuloConfirmar('Acertou!');
-    pintarPlacar();
-    som.certo(acertos);
-    vibra(15);
+    clearTimeout(aviso);
+    som.encaixe();
+    vibra(12);
+    arrumarRotulos();
     setTimeout(function () {
       if (r !== rodada) return;
-      if (acertos >= fila.length) fim(true); else perguntar(vez + 1);
-    }, 950);
+      if (vez + 1 < fila.length) perguntar(vez + 1); else tudoNoMapa();
+    }, 500);
   }
 
-  // Errou (uf = o estado escolhido) ou acabou o tempo (uf = null): mostra os dois no mapa.
-  function errou(uf) {
-    estado = 'julgando';
-    rel.anda = false;
-    var certo = fila[vez], r = rodada;
+  // Acabou o tempo do estado da vez: ele fica sem resposta e o jogo segue.
+  function semResposta() {
+    if (estado !== 'jogando') return;
+    var r = rodada;
+    if (sel) { mapa.paths[sel].classList.remove('sel'); sel = null; }
+    if (pendente) { tirarRotulo(pendente); pendente = null; arrumarRotulos(); }
+    respostas[vez] = null;
+    estado = 'trocando';
     var bt = $('confirmar');
     bt.disabled = true;
     bt.classList.remove('chama');
-    rotuloConfirmar(uf ? 'Errou!' : 'Acabou o tempo!');
-    // os dois balões vão para lados opostos: o do estado mais ao norte fica em cima
-    var certoAcima = !uf || POR_UF[certo].ly <= POR_UF[uf].ly;
-    if (uf) {
-      mapa.paths[uf].classList.add('no');
-      mapa.siglas[uf].classList.add('forte');
-      balao(uf, 'no', certoAcima ? 'baixo' : 'cima', 'Esse é', POR_UF[uf].nome);
+    rotuloConfirmar('Acabou o tempo!');
+    setTimeout(function () {
+      if (r !== rodada) return;
+      if (vez + 1 < fila.length) perguntar(vez + 1); else tudoNoMapa();
+    }, 1300);
+  }
+
+  // Todos os nomes no mapa: falta só conferir.
+  function tudoNoMapa() {
+    estado = 'pronto';
+    vez = fila.length;
+    rel.anda = false;
+    $('relogio').hidden = true;
+    $('ultimo').hidden = true;
+    mostrarCartao('Todos no mapa', 'Vamos conferir?');
+    pulsarCartao();
+    placar(respostas.filter(Boolean).length + ' de ' + fila.length + ' no mapa');
+    pintarBolinhas();
+    var bt = $('confirmar');
+    bt.disabled = false;
+    bt.className = 'bt bt-verde chama';
+    rotuloConfirmar('Conferir');
+    som.pronto();
+  }
+
+  // ------------------------------------------------------------ conferir
+  // Um por um, na ordem em que foram postos; os errados ficam para o fim (suspense).
+  function conferir() {
+    if (estado !== 'pronto') return;
+    estado = 'conferindo';
+    var r = ++rodada, n = fila.length, certos = [], errados = [], i;
+    for (i = 0; i < n; i++) (respostas[i] === fila[i] ? certos : errados).push(i);
+    var ordem = certos.concat(errados);
+    acertos = 0;
+    palco.classList.add('travado');
+    var bt = $('confirmar');
+    bt.disabled = true;
+    bt.classList.remove('chama');
+    rotuloConfirmar('Conferindo...');
+    mostrarCartao('Conferindo', '...');
+    placar('0 acertos');
+    som.rufo(0.8);
+    var t = 950;
+    ordem.forEach(function (k) {
+      setTimeout(function () { if (r === rodada) revelar(k); }, t);
+      t += respostas[k] === fila[k] ? (n > 10 ? 520 : 620) : 950;
+    });
+    setTimeout(function () { if (r === rodada) fim(acertos === n); }, t + 500);
+  }
+
+  function revelar(i) {
+    var certo = respostas[i] === fila[i], cls = certo ? 'ok' : 'no';
+    if (certo) acertos++;
+    var rt = rotuloDa(i);
+    if (rt) {
+      rt.el.classList.add(cls);
+      var p = mapa.paths[rt.uf];
+      p.classList.remove('marcado');
+      p.classList.add(cls);
     }
-    var p = mapa.paths[certo];
-    p.classList.add('era');
-    p.parentNode.appendChild(p);
-    mapa.siglas[certo].classList.add('forte');
-    balao(certo, 'era', certoAcima ? 'cima' : 'baixo', uf ? 'Era aqui' : 'Acabou o tempo · era aqui', POR_UF[certo].nome);
-    var bs = $('bolinhas').children;
-    if (bs[vez]) bs[vez].className = 'no';
-    som.errado();
-    vibra([40, 40, 80]);
-    setTimeout(function () { if (r === rodada) fim(false); }, 2600);
+    mostrarCartao(certo ? 'Certo' : (rt ? 'Errado' : 'Sem resposta'), POR_UF[fila[i]].nome, cls);
+    pulsarCartao();
+    var b = $('bolinhas').children[i];
+    if (b) b.className = cls;
+    placar(acertos + (acertos === 1 ? ' acerto' : ' acertos'));
+    if (certo) { som.certo(acertos); vibra(15); } else { som.errado(); vibra([40, 40, 80]); }
   }
 
   // ------------------------------------------------------------ resultado
@@ -662,23 +817,23 @@ export const CLIENTE = String.raw`
   function fim(venceu) {
     estado = 'fim';
     ganhou = venceu;
-    palco.classList.add('travado');
     var e = escada();
     degrau = venceu ? 0 : Math.min(degrau + 1, e.length - 1);
     salvarDegrau();
     var n = fila.length;
-    var cartao = $('resultado').firstChild, titulo = $('res-titulo');
-    cartao.className = 'cartao res ' + (venceu ? 'ganhou' : 'perdeu');
+    var card = $('resultado').firstChild, titulo = $('res-titulo');
+    card.className = 'cartao res ' + (venceu ? 'ganhou' : 'perdeu');
     $('res-acima').textContent = venceu ? 'Acertou os ' + n + '!' : 'Não foi dessa vez!';
     titulo.innerHTML = venceu ? 'Ganhou <span class="tag">' + reais(valendo) + '</span>' : acertos + ' de ' + n;
     $('res-abaixo').textContent = venceu ? 'Todos os estados no lugar certo' : (acertos === 1 ? 'estado certo' : 'estados certos');
     $('res-prox').hidden = !passaAVez();
     $('res-prox').lastChild.textContent = reais(e[degrau]);
+    $('ver').textContent = venceu ? 'Ver o mapa' : 'Ver resposta';
     $('denovo').textContent = passaAVez() ? 'Próxima pessoa' : 'Jogar de novo';
     $('resultado').hidden = false;
     var f = venceu ? 112 : 92;
     titulo.style.fontSize = f + 'px';
-    while (f > 48 && cartao.offsetWidth > G.W - 90) { f -= 6; titulo.style.fontSize = f + 'px'; }
+    while (f > 48 && card.offsetWidth > G.W - 90) { f -= 6; titulo.style.fontSize = f + 'px'; }
     if (venceu) {
       som.vitoria();
       confete();
@@ -688,17 +843,34 @@ export const CLIENTE = String.raw`
     }
   }
 
-  // Depois do resultado: o mapa inteiro, com as siglas e uma cor por região.
+  // Depois do resultado: cada nome errado vai para o estado certo, e o resto do mapa ganha
+  // as siglas e uma cor por região.
   function verMapa() {
     $('resultado').hidden = true;
-    limparBaloes();
-    // o cartão da esquerda vira o resumo: quanto ganhou, ou o estado em que errou
-    $('ultimo').hidden = true;
-    $('pergunta').querySelector('.rot-p').textContent = ganhou ? 'Ganhou' : 'Errou no';
-    $('nome-uf').innerHTML = '<span>' + (ganhou ? reais(valendo) : POR_UF[fila[vez]].nome) + '</span>';
-    encaixar($('nome-uf'), (parseFloat(palco.style.getPropertyValue('--pw')) || 560) - 70, 96, 30);
+    var n = fila.length, i;
+    rotulos.forEach(function (rt) {
+      if (respostas[rt.i] === fila[rt.i]) return;
+      mapa.paths[rt.uf].classList.remove('no', 'marcado');
+      rt.uf = fila[rt.i];
+      rt.el.classList.remove('no');
+      rt.el.classList.add('era');
+    });
+    // os que ficaram sem resposta (acabou o tempo) aparecem direto no lugar certo
+    for (i = 0; i < n; i++) if (!respostas[i] && !rotuloDa(i)) novoRotulo(i, fila[i], 'era');
+    rotulos.forEach(function (rt) {
+      if (!rt.el.classList.contains('era')) return;
+      var p = mapa.paths[rt.uf];
+      p.classList.add('era');
+      p.parentNode.appendChild(p);
+    });
     $('mapa').classList.add('final');
-    J.ufs.forEach(function (u) { mapa.siglas[u.uf].classList.add('on'); });
+    $('nomes').classList.add('final');
+    J.ufs.forEach(function (u) { mapa.siglas[u.uf].classList.add(rotuloEm(u.uf) ? 'oculta' : 'on'); });
+    var linhas = $('linhas');
+    linhas.classList.add('esconde');
+    arrumarRotulos();
+    setTimeout(function () { linhas.classList.remove('esconde'); }, 650);
+    mostrarCartao(ganhou ? 'Ganhou' : 'Acertou', ganhou ? reais(valendo) : acertos + ' de ' + n, ganhou ? 'ok' : '');
     var bt = $('confirmar');
     bt.disabled = false;
     bt.className = 'bt bt-tinta';
@@ -712,19 +884,23 @@ export const CLIENTE = String.raw`
     sel = null;
     acertos = 0;
     fila = [];
+    respostas = [];
+    vez = 0;
     nasceuUF = null;
     ganhou = false;
     ['resultado', 'pausa', 'nasceu'].forEach(function (id) { $(id).hidden = true; });
     $('confete').innerHTML = '';
-    limparBaloes();
+    limparRotulos();
     palco.classList.remove('travado');
     $('mapa').classList.remove('final');
+    $('nomes').classList.remove('final');
     montarMapa();
     $('bolinhas').innerHTML = '';
-    $('pergunta').querySelector('.rot-p').textContent = 'Ache no mapa';
+    mostrarCartao('Ache no mapa', '');
     var bt = $('confirmar');
     bt.className = 'bt bt-verde';
     bt.disabled = true;
+    rotuloConfirmar('Toque no mapa');
     prepararPlacar();
     palco.classList.add('inicio');
     $('inicio').classList.remove('saiu');
@@ -911,13 +1087,14 @@ export const CLIENTE = String.raw`
   $('cheia-btn').addEventListener('click', telaCheia);
   $('confirmar').addEventListener('click', function () {
     if (estado === 'jogando') responder();
+    else if (estado === 'pronto') conferir();
     else if (estado === 'fim' && $('resultado').hidden) novoJogo();
   });
   $('ver').addEventListener('click', verMapa);
   $('denovo').addEventListener('click', novoJogo);
   $('recomecar').addEventListener('click', novoJogo);
   $('menu-btn').addEventListener('click', function () {
-    if (estado === 'julgando' || estado === 'trocando') return;
+    if (estado === 'trocando' || estado === 'conferindo') return;
     rel.anda = false;
     pintarAjustes();
     $('pausa').hidden = false;

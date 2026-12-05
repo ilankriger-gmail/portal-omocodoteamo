@@ -352,7 +352,7 @@ também menos o nível) e também valem pelo endereço:
 
 ## Jogo dos Estados
 
-Jogo de gravação "Por R$ 1.000 você acha 10 estados no mapa?", em `/jogos/estados`
+Jogo de gravação "Por R$ 500 você acha 10 estados no mapa?", em `/jogos/estados`
 (`src/app/jogos/estados/route.ts`). Mesmo esquema do Jogo dos Órgãos: HTML puro gerado no build (`force-static`),
 sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
 
@@ -362,15 +362,21 @@ sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
 - `dados.ts` — faixas de dificuldade dos estados (fácil, médio, difícil) e a mistura de cada nível
 - `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`), `render.ts`
 
-Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **Errou um, perdeu**: a rodada
-acaba e o mapa mostra o estado escolhido e o certo. Padrão: 10 estados, R$ 1.000 fixo, sem tempo, nível Médio; o
-primeiro é sempre o **Paraná** (para juntar na edição quem erra o mesmo) e o último é **onde a pessoa nasceu**
-(escolhido antes de começar). Os do meio vão do mais fácil para o mais difícil, sem repetir os da pessoa anterior.
-O DF fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a pergunta seja o DF.
+Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **O jogo não diz se acertou**:
+o nome fica no estado onde ela tocou (um nome por estado) e segue para o próximo. Depois do último, "Conferir"
+revela um por um (os certos primeiro, os errados no fim) e o placar sobe. **Errou um, perdeu**: para ganhar tem que
+acertar todos. "Ver resposta" leva cada nome errado para o estado certo. Se um nome não cabe em cima do estado, ele
+vai para o lugar livre mais perto com uma linha até o estado (`arrumarRotulos` em `cliente.ts`).
 
-Ajustes (quantos estados, nível, primeiro, último, tempo por estado, som, prêmio e escada do prêmio como no jogo
-dos órgãos) ficam no `localStorage` (chave `jogo-estados-1`) e valem pelo endereço:
-`/jogos/estados?premio=1000&sobe=0&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0`
+Padrão: 10 estados, sem tempo, nível Médio; o primeiro é sempre o **Paraná** (para juntar na edição quem erra o
+mesmo) e o último é **onde a pessoa nasceu** (escolhido antes de começar). Os do meio vão do mais fácil para o mais
+difícil, sem repetir os da pessoa anterior. O DF fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a
+pergunta seja o DF. Prêmio: **R$ 500, subindo R$ 100 a cada pessoa que erra, até R$ 1.000** (a escada do jogo dos
+órgãos; quem ganha zera).
+
+Ajustes (quantos estados, nível, primeiro, último, tempo por estado, som e prêmio) ficam no `localStorage` (chave
+`jogo-estados-2`; a `jogo-estados-1` antiga é aproveitada, menos o prêmio) e valem pelo endereço:
+`/jogos/estados?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0`
 (`primeiro=sorteado` para sortear também o primeiro). A página tem `noindex`.
 
 ## Deploy

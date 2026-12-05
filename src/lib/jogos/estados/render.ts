@@ -9,7 +9,7 @@ const IC_RELOGIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" 
 const IC_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /**
- * Página do jogo "Por R$ 1.000 você acha 10 estados no mapa?".
+ * Página do jogo "Por R$ 500 você acha 10 estados no mapa?" (o prêmio sobe a cada pessoa que erra).
  * HTML único e completo: estilo, script e o mapa vão embutidos, sem nenhuma requisição extra.
  */
 function montarPagina(): string {
@@ -22,10 +22,10 @@ function montarPagina(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Estados no mapa</title>
-<meta name="description" content="Por R$ 1.000 você acha 10 estados no mapa do Brasil sem nomes? Errou um, perdeu.">
+<meta name="description" content="Por R$ 500 você acha 10 estados no mapa do Brasil sem nomes? Errou um, perdeu.">
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:title" content="Estados no mapa">
-<meta property="og:description" content="Por R$ 1.000 você acha 10 estados no mapa do Brasil sem nomes?">
+<meta property="og:description" content="Por R$ 500 você acha 10 estados no mapa do Brasil sem nomes?">
 <meta name="theme-color" content="#ffcc33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,9 +38,9 @@ function montarPagina(): string {
 <div id="palco" class="palco inicio">
 <div id="mesa">
 <div id="mapa" class="mapa"></div>
-<div id="baloes"></div>
+<div id="nomes"><svg id="linhas" aria-hidden="true"></svg></div>
 <div id="painel">
-<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 1.000</b></div><div id="relogio" class="relogio" hidden><b>10</b><span>seg</span></div></div>
+<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 500</b></div><div id="relogio" class="relogio" hidden><b>10</b><span>seg</span></div></div>
 <div id="pergunta" class="pergunta"><p id="ultimo" class="ultimo" hidden>O último: onde você nasceu</p><span class="rot-p">Ache no mapa</span><b id="nome-uf"><span>Paraná</span></b></div>
 <div class="progresso"><b id="placar"><span>0 de 10</span></b><div id="bolinhas" class="bolinhas"></div></div>
 <div class="base-painel"><button id="menu-btn" class="rd" type="button" aria-label="Pausar">${IC_PAUSA}</button><button id="confirmar" class="bt bt-verde" type="button" disabled><span>Toque no mapa</span></button></div>
@@ -49,7 +49,7 @@ function montarPagina(): string {
 
 <section id="inicio" class="tela">
 <div class="ini-txt">
-<h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 1.000</span><br>você acha<br><span id="ini-qtd">10</span> estados<br><span class="faixa">no mapa?</span></h1>
+<h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 500</span><br>você acha<br><span id="ini-qtd">10</span> estados<br><span class="faixa">no mapa?</span></h1>
 <div id="regras" class="regras"><span id="regra-tempo" class="regra" hidden>${IC_RELOGIO}<b>10 s por estado</b></span><span class="regra erro">${IC_X}<b>Errou um, perdeu</b></span></div>
 <button id="comecar" class="bt bt-verde bt-g" type="button">Começar</button>
 </div>
@@ -79,7 +79,7 @@ function montarPagina(): string {
 <div class="lin"><span class="rot">Som</span><div class="chips" id="sons"></div></div>
 </div>
 <div class="painel fora" id="painel-premio">
-<div class="lin"><span class="rot">Começa</span><div class="passo"><button id="pr-menos" class="rd" type="button" aria-label="Diminuir prêmio inicial">−</button><b id="pr-valor">R$ 1.000</b><button id="pr-mais" class="rd" type="button" aria-label="Aumentar prêmio inicial">+</button></div></div>
+<div class="lin"><span class="rot">Começa</span><div class="passo"><button id="pr-menos" class="rd" type="button" aria-label="Diminuir prêmio inicial">−</button><b id="pr-valor">R$ 500</b><button id="pr-mais" class="rd" type="button" aria-label="Aumentar prêmio inicial">+</button></div></div>
 <div class="lin"><span class="rot">Errou</span><div class="chips" id="sobes"></div></div>
 <p class="obs" id="sobe-obs"></p>
 <div class="lin"><span class="rot">Até</span><div class="passo" id="teto-passo"><button id="teto-menos" class="rd" type="button" aria-label="Diminuir valor máximo">−</button><b id="teto-valor">R$ 1.000</b><button id="teto-mais" class="rd" type="button" aria-label="Aumentar valor máximo">+</button></div></div>
@@ -101,8 +101,8 @@ function montarPagina(): string {
 <p class="acima" id="res-acima"></p>
 <h2 id="res-titulo"></h2>
 <p class="abaixo" id="res-abaixo"></p>
-<p class="prox" id="res-prox" hidden>Próxima pessoa joga valendo<span class="tag">R$ 1.000</span></p>
-<div class="par"><button id="ver" class="bt" type="button">Ver o mapa</button><button id="denovo" class="bt bt-verde" type="button">Jogar de novo</button></div>
+<p class="prox" id="res-prox" hidden>Próxima pessoa joga valendo<span class="tag">R$ 600</span></p>
+<div class="par"><button id="ver" class="bt" type="button">Ver resposta</button><button id="denovo" class="bt bt-verde" type="button">Jogar de novo</button></div>
 </div></div>
 
 <div id="confete"></div>
