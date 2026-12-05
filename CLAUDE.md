@@ -98,6 +98,7 @@ TipoAtualizacao: TEXTO | FOTO | VIDEO | COMPROVANTE | GALERIA | INSTAGRAM
 | `/denunciar` | Denunciar perfis falsos |
 | `/links` | Agregador de links (também em `links.omocodoteamo.com.br`) |
 | `/jogos/orgaos` | Jogo de gravação "órgãos no lugar certo" (página avulsa, fora do menu) |
+| `/jogos/estados` | Jogo de gravação "ache 10 estados no mapa" (página avulsa, fora do menu) |
 
 ### Admin (`/(protected)/admin`)
 
@@ -348,6 +349,29 @@ Os ajustes (prêmio inicial, quanto sobe, teto, nível, dicas, peças, tamanho, 
 (chave `jogo-orgaos-5`; as chaves antigas `-4`, `-3` e `-2` são aproveitadas, menos o tempo, e das `-3` e `-2`
 também menos o nível) e também valem pelo endereço:
 `/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=0&uma=1&igual=1`. A página tem `noindex`.
+
+## Jogo dos Estados
+
+Jogo de gravação "Por R$ 1.000 você acha 10 estados no mapa?", em `/jogos/estados`
+(`src/app/jogos/estados/route.ts`). Mesmo esquema do Jogo dos Órgãos: HTML puro gerado no build (`force-static`),
+sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
+
+- `mapa.ts` — contorno de cada UF (26 estados + DF) já projetado numa régua de 972 x 1000, com o ponto do rótulo.
+  **Arquivo gerado** a partir do Natural Earth (domínio público), pelo `bra.topo.json` do pacote npm `datamaps`
+  (MIT), simplificado com `topojson-simplify` (8% dos pontos) e rótulos com `polylabel`. Não editar à mão.
+- `dados.ts` — faixas de dificuldade dos estados (fácil, médio, difícil) e a mistura de cada nível
+- `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`), `render.ts`
+
+Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **Errou um, perdeu**: a rodada
+acaba e o mapa mostra o estado escolhido e o certo. Padrão: 10 estados, R$ 1.000 fixo, sem tempo, nível Médio; o
+primeiro é sempre o **Paraná** (para juntar na edição quem erra o mesmo) e o último é **onde a pessoa nasceu**
+(escolhido antes de começar). Os do meio vão do mais fácil para o mais difícil, sem repetir os da pessoa anterior.
+O DF fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a pergunta seja o DF.
+
+Ajustes (quantos estados, nível, primeiro, último, tempo por estado, som, prêmio e escada do prêmio como no jogo
+dos órgãos) ficam no `localStorage` (chave `jogo-estados-1`) e valem pelo endereço:
+`/jogos/estados?premio=1000&sobe=0&teto=1000&qtd=10&nivel=medio&primeiro=PR&nasceu=1&tempo=0`
+(`primeiro=sorteado` para sortear também o primeiro). A página tem `noindex`.
 
 ## Deploy
 
