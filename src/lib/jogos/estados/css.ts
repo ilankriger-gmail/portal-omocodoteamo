@@ -115,6 +115,18 @@ display:grid;place-content:center;text-align:center;transform:rotate(5deg);flex:
 .bolinhas i.pulou{background:var(--linha)}
 .bolinhas i.ok{background:var(--verde)}
 .bolinhas i.no{background:var(--vermelho)}
+/* escada do prêmio (8 acertos, 9 acertos, todos): no painel e na abertura; tudo em em */
+.escada{display:flex;gap:.3em}
+#escada{font-size:34px;margin-top:4px}
+.degrau{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.22em .42em .26em;border:.12em solid var(--tinta);border-radius:.42em;
+background:var(--papel);box-shadow:0 .16em 0 var(--tinta);white-space:nowrap;transition:background-color .25s,color .25s,opacity .3s}
+.degrau span{display:block;font-size:.5em;letter-spacing:.06em;opacity:.7}
+.degrau b{display:block;margin-top:.1em;font-size:1em}
+.degrau.topo{background:var(--verde);color:var(--papel)}
+.degrau.passou{background:var(--certo)}
+.degrau.on{background:var(--tinta);color:var(--ouro);animation:acende .55s cubic-bezier(.2,1.4,.4,1)}
+.degrau.apagado{opacity:.3}
+@keyframes acende{0%{transform:scale(1)}40%{transform:scale(1.2)}100%{transform:scale(1)}}
 .base-painel{display:flex;align-items:center;gap:22px}
 
 .rd{width:64px;height:64px;border-radius:50%;background:var(--papel);border:4px solid var(--tinta);box-shadow:0 5px 0 var(--tinta);display:grid;place-items:center;
@@ -193,8 +205,7 @@ animation:entra .32s cubic-bezier(.2,1.3,.4,1)}
 .paineis{display:grid}
 .painel{grid-area:1/1}
 .painel.fora{visibility:hidden}
-.passo.off{opacity:.35;pointer-events:none}
-.lin{display:grid;grid-template-columns:170px 1fr;align-items:center;min-height:76px;border-top:4px solid var(--linha)}
+.lin{display:grid;grid-template-columns:230px 1fr;align-items:center;min-height:76px;border-top:4px solid var(--linha)}
 .lin .rot{font-size:28px;letter-spacing:.06em}
 .chips{display:flex;flex-wrap:wrap;margin:-6px}
 .chip{margin:5px;height:60px;padding:0 18px;border:4px solid var(--tinta);border-radius:18px;background:var(--papel);font-size:27px;white-space:nowrap;
@@ -204,7 +215,7 @@ display:inline-grid;place-items:center;transition:transform .08s}
 .passo{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;grid-gap:20px}
 .passo b{min-width:230px;text-align:center;font-size:52px;white-space:nowrap}
 .passo .rd{font-size:44px;line-height:1;padding-bottom:6px}
-.obs{font-size:20px;line-height:1.25;letter-spacing:.02em;text-transform:none;font-weight:700;opacity:.75;padding:0 0 10px 170px;margin-top:-4px}
+.obs{font-size:20px;line-height:1.25;letter-spacing:.02em;text-transform:none;font-weight:700;opacity:.75;padding:0 0 10px 230px;margin-top:-4px}
 .aj .bt{display:grid;width:100%;height:84px;margin-top:12px}
 
 .pausa{width:640px}
@@ -224,6 +235,6 @@ display:inline-grid;place-items:center;transition:transform .08s}
 border:5px solid var(--tinta);border-radius:20px;box-shadow:0 7px 0 var(--tinta);transform:rotate(-2deg)}
 
 @media (prefers-reduced-motion:reduce){
-.uf.era,#confirmar.chama,.relogio.aperto{animation:none}
+.uf.era,#confirmar.chama,.relogio.aperto,.degrau.on{animation:none}
 }
 `;

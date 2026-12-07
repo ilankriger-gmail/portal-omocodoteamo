@@ -60,20 +60,26 @@ export const CLIENTE = String.raw`
   var SOBES = [0, 50, 100, 200, 500];
   var QTDS = [5, 8, 10, 12, 15];
   var TEMPOS = [0, 60, 90, 120, 180];
-  var GUARDA = 'jogo-estados-3';
-  // premio = quanto vale para a primeira pessoa; quem erra passa a vez e a próxima pessoa joga
-  //   valendo "sobe" a mais, até "teto" (500, 600, ... 1.000)
+  var QUASE = [0].concat(PREMIOS);
+  var GUARDA = 'jogo-estados-4';
+  // premio = quanto vale acertar todos (R$ 1.000); errou1 / errou2 = quanto leva quem acerta todos
+  //   menos 1 / menos 2 (com 10 estados: 9 acertos = R$ 200, 8 acertos = R$ 100; 0 = nada)
+  // sobe = quanto o prêmio de acertar todos sobe para a próxima pessoa quando ninguém leva os 10,
+  //   até "teto" (padrão: não sobe, já começa em R$ 1.000)
   // qtd = quantos estados; primeiro = UF que abre todas as rodadas ('' = sorteado, o padrão)
   // nasceu = o último estado é onde a pessoa nasceu (padrão: não, também é sorteado)
   // tempo = segundos que a pessoa tem para pôr todos os nomes (0 = sem tempo)
-  var cfg = { premio: 500, sobe: 100, teto: 1000, qtd: 10, nivel: 'medio', primeiro: '', nasceu: false, tempo: 120, som: true };
+  var cfg = { premio: 1000, sobe: 0, teto: 1000, errou1: 200, errou2: 100, qtd: 10, nivel: 'medio', primeiro: '', nasceu: false, tempo: 120, som: true };
 
   var MAX_DEGRAUS = 12;
   function normalizarEscada() {
-    cfg.premio = limita(Math.round(cfg.premio) || 500, 1, 1000000);
+    cfg.premio = limita(Math.round(cfg.premio) || 1000, 1, 1000000);
     cfg.sobe = limita(Math.round(cfg.sobe) || 0, 0, 1000000);
     cfg.teto = limita(Math.round(cfg.teto) || cfg.premio, 1, 100000000);
     if (cfg.sobe > 0) cfg.teto = Math.min(cfg.teto, cfg.premio + (MAX_DEGRAUS - 1) * cfg.sobe);
+    // quem acerta mais nunca leva menos: todos >= errou 1 >= errou 2
+    cfg.errou1 = limita(Math.round(cfg.errou1) || 0, 0, cfg.premio);
+    cfg.errou2 = limita(Math.round(cfg.errou2) || 0, 0, cfg.errou1);
   }
   function escada() {
     var v = [cfg.premio], x = cfg.premio;
@@ -81,6 +87,13 @@ export const CLIENTE = String.raw`
       x = Math.min(x + cfg.sobe, cfg.teto);
       v.push(x);
     }
+    return v;
+  }
+  // próximo valor da lista, para cima ou para baixo (fica onde está se não tiver)
+  function passoEm(lista, v, mais) {
+    var i;
+    if (mais) { for (i = 0; i < lista.length; i++) if (lista[i] > v) return lista[i]; return v; }
+    for (i = lista.length - 1; i >= 0; i--) if (lista[i] < v) return lista[i];
     return v;
   }
   function opcoesTeto() {
@@ -92,23 +105,25 @@ export const CLIENTE = String.raw`
     try {
       var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null');
       if (!salvo) {
-        // Ajustes das versões anteriores: aproveita o que dá. Na -2 o tempo era por estado (agora é
-        // o total da pessoa) e o primeiro e o último eram fixos (agora tudo é sorteado); na -1, o
-        // prêmio também era outro (agora começa em R$ 500 e sobe).
-        salvo = JSON.parse(localStorage.getItem('jogo-estados-2') || 'null');
-        if (!salvo) {
-          salvo = JSON.parse(localStorage.getItem('jogo-estados-1') || 'null');
-          if (salvo) { delete salvo.premio; delete salvo.sobe; delete salvo.teto; }
+        // Ajustes das versões anteriores: aproveita o que dá, menos o prêmio (agora já começa em
+        // R$ 1.000, com R$ 200 e R$ 100 para quem erra 1 ou 2). Na -2 e na -1 o tempo também era
+        // outro (por estado) e o primeiro e o último eram fixos (agora tudo é sorteado).
+        var velhas = ['jogo-estados-3', 'jogo-estados-2', 'jogo-estados-1'];
+        for (var k = 0; k < velhas.length && !salvo; k++) {
+          salvo = JSON.parse(localStorage.getItem(velhas[k]) || 'null');
+          if (salvo && k > 0) { delete salvo.tempo; delete salvo.primeiro; delete salvo.nasceu; }
         }
-        if (salvo) { delete salvo.tempo; delete salvo.primeiro; delete salvo.nasceu; }
+        if (salvo) { delete salvo.premio; delete salvo.sobe; delete salvo.teto; }
       }
       if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0
+    // ?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0
     try {
       var q = new URLSearchParams(location.search), n;
       n = parseInt(q.get('premio'), 10); if (n > 0 && n <= 1000000) cfg.premio = n;
+      n = parseInt(q.get('errou1'), 10); if (n >= 0 && n <= 1000000) cfg.errou1 = n;
+      n = parseInt(q.get('errou2'), 10); if (n >= 0 && n <= 1000000) cfg.errou2 = n;
       n = parseInt(q.get('sobe'), 10); if (n >= 0 && n <= 1000000) cfg.sobe = n;
       n = parseInt(q.get('teto'), 10); if (n > 0 && n <= 100000000) cfg.teto = n;
       n = parseInt(q.get('qtd'), 10); if (n > 0) cfg.qtd = n;
@@ -228,6 +243,13 @@ export const CLIENTE = String.raw`
           nota(f, i * 0.3, i === 3 ? 0.9 : 0.3, 'sawtooth', 0.16, i === 3 ? 290 : f * 0.97);
         });
       },
+      // uma faixa da escada do prêmio acendeu
+      moeda: function () { nota(988, 0, 0.08, 'square', 0.11); nota(1319, 0.07, 0.42, 'square', 0.11); },
+      // ganhou uma faixa de baixo (não os R$ 1.000): festa menor
+      quase: function () {
+        [523, 659, 784, 1047].forEach(function (f, i) { nota(f, i * 0.1, 0.28, 'triangle', 0.3); });
+        nota(1047, 0.42, 0.9, 'sine', 0.14);
+      },
       bip: function (alto) { nota(alto ? 1175 : 587, 0, alto ? 0.5 : 0.16, 'square', 0.16); },
       tic: function (forte) { nota(forte ? 1400 : 1000, 0, 0.05, 'square', forte ? 0.16 : 0.1); },
       alarme: function () { for (var i = 0; i < 3; i++) nota(880, i * 0.16, 0.12, 'square', 0.2); }
@@ -268,7 +290,9 @@ export const CLIENTE = String.raw`
   var acertos = 0;            // só é contado na conferência, no fim
   var sel = null;             // UF tocada (ainda não confirmada)
   var nasceuUF = null;
-  var ganhou = false;
+  var ganhou = false;          // levou o prêmio de acertar todos
+  var ganho = 0;              // quanto levou (todos, errou 1 ou errou 2; 0 = nada)
+  var errosVistos = 0;        // erros já mostrados na conferência (apagam as faixas da escada)
   var mapa = { x: 0, y: 0, s: 1, svg: null, paths: {}, siglas: {} };
 
   function regiaoSlug(r) { return { 'Norte': 'norte', 'Nordeste': 'nordeste', 'Centro-Oeste': 'co', 'Sudeste': 'sudeste', 'Sul': 'sul' }[r] || 'co'; }
@@ -323,6 +347,7 @@ export const CLIENTE = String.raw`
     encaixar($('nome-uf'), pw - 70, 96, 30);
     encaixar($('placar'), pw - 20, 56, 30);
     encaixar($('confirmar'), pw - 64 - 22 - 40, 48, 22);
+    caberEscada();
     arrumarRotulos();
   }
 
@@ -495,9 +520,54 @@ export const CLIENTE = String.raw`
     valor.style.fontSize = (n <= 6 ? 46 : n === 7 ? 42 : n === 8 ? 38 : n === 9 ? 33 : 28) + 'px';
     $('ini-premio').textContent = texto;
     $('ini-qtd').textContent = cfg.qtd;
+    pintarEscadas();
     pintarRegras();
     $('relogio').hidden = true;
     ajustarTitulo();
+  }
+
+  // ------------------------------------------------------------ escada do prêmio
+  // Faixas da rodada, da menor para a maior: com 10 estados, 8 acertos = R$ 100, 9 = R$ 200 e
+  // os 10 = R$ 1.000 (o que estiver valendo). Faixa com valor 0 não entra.
+  function faixas() {
+    var n = cfg.qtd, f = [];
+    if (cfg.errou2 > 0 && n > 2) f.push({ a: n - 2, v: cfg.errou2 });
+    if (cfg.errou1 > 0 && n > 1) f.push({ a: n - 1, v: cfg.errou1 });
+    f.push({ a: n, v: valendo, topo: true });
+    return f;
+  }
+  function premioPara(a) {
+    var v = 0;
+    faixas().forEach(function (f) { if (a >= f.a) v = f.v; });
+    return v;
+  }
+  function rotAcertos(a) { return a + (a === 1 ? ' acerto' : ' acertos'); }
+  // A mesma escada na abertura (no lugar do "Errou um, perdeu") e no painel, embaixo das bolinhas.
+  function pintarEscadas() {
+    var fs = faixas(), varias = fs.length > 1;
+    var h = fs.map(function (f) {
+      return '<div class="degrau' + (f.topo ? ' topo' : '') + '" data-a="' + f.a + '"><span>' + rotAcertos(f.a) + '</span><b>' + reais(f.v) + '</b></div>';
+    }).join('');
+    $('escada').innerHTML = h;
+    $('ini-escada').innerHTML = h;
+    $('escada').hidden = !varias;
+    $('ini-escada').hidden = !varias;
+    $('regra-erro').hidden = varias;
+    caberEscada();
+  }
+  function caberEscada() {
+    caber($('escada'), (parseFloat(palco.style.getPropertyValue('--pw')) || 560) - 6, 34, 18);
+  }
+  // Na conferência: a faixa a que a pessoa já chegou acende (só a maior fica escura; as de baixo
+  // ficam verdes) e a que os erros já não deixam alcançar apaga.
+  function marcarEscada() {
+    var n = fila.length || cfg.qtd, ds = $('escada').children, maior = -1, i;
+    for (i = 0; i < ds.length; i++) if (acertos >= +ds[i].getAttribute('data-a')) maior = i;
+    for (i = 0; i < ds.length; i++) {
+      ds[i].classList.toggle('on', i === maior);
+      ds[i].classList.toggle('passou', i < maior);
+      ds[i].classList.toggle('apagado', +ds[i].getAttribute('data-a') > n - errosVistos);
+    }
   }
 
   function placar(texto) {
@@ -824,6 +894,8 @@ export const CLIENTE = String.raw`
     var r = ++rodada, n = fila.length, certos = [], errados = [], faltou = [], i;
     for (i = 0; i < n; i++) (respostas[i] === fila[i] ? certos : respostas[i] ? errados : faltou).push(i);
     acertos = 0;
+    errosVistos = 0;
+    marcarEscada();
     palco.classList.add('travado');
     var bt = $('confirmar');
     bt.disabled = true;
@@ -859,12 +931,24 @@ export const CLIENTE = String.raw`
     pulsarCartao();
     var b = $('bolinhas').children[i];
     if (b) b.className = cls;
-    placar(acertos + (acertos === 1 ? ' acerto' : ' acertos'));
-    if (certo) { som.certo(acertos); vibra(15); } else { som.errado(); vibra([40, 40, 80]); }
+    placar(rotAcertos(acertos));
+    if (!certo) errosVistos++;
+    marcarEscada();
+    if (certo) {
+      som.certo(acertos);
+      vibra(15);
+      // chegou numa faixa do prêmio
+      if (!$('escada').hidden && $('escada').querySelector('[data-a="' + acertos + '"]')) setTimeout(som.moeda, 170);
+    } else {
+      som.errado();
+      vibra([40, 40, 80]);
+    }
   }
   // os que ficaram sem nome quando o tempo acabou: todos de uma vez
   function revelarFaltou(lista) {
     lista.forEach(function (i) { var b = $('bolinhas').children[i]; if (b) b.className = 'no'; });
+    errosVistos += lista.length;
+    marcarEscada();
     mostrarCartao('Não deu tempo', lista.length === 1 ? 'Faltou 1' : 'Faltaram ' + lista.length, 'no');
     pulsarCartao();
     som.errado();
@@ -874,30 +958,41 @@ export const CLIENTE = String.raw`
   // ------------------------------------------------------------ resultado
   function passaAVez() { return !ganhou && escada().length > 1; }
 
-  function fim(venceu, porTempo) {
+  // Acertou todos: leva o que está valendo (e a escada de quem erra volta ao começo). Acertou
+  // todos menos 1 ou 2: leva a faixa dele (R$ 200 ou R$ 100, no padrão). Menos que isso: nada.
+  function fim(tudo, porTempo) {
     estado = 'fim';
-    ganhou = venceu;
+    ganhou = tudo;
+    ganho = premioPara(acertos);
     var e = escada();
-    degrau = venceu ? 0 : Math.min(degrau + 1, e.length - 1);
+    degrau = tudo ? 0 : Math.min(degrau + 1, e.length - 1);
     salvarDegrau();
-    var n = fila.length;
+    var n = fila.length, falta = n - acertos;
     var card = $('resultado').firstChild, titulo = $('res-titulo');
-    card.className = 'cartao res ' + (venceu ? 'ganhou' : 'perdeu');
-    $('res-acima').textContent = venceu ? 'Acertou os ' + n + '!' : porTempo ? 'Acabou o tempo!' : 'Não foi dessa vez!';
-    titulo.innerHTML = venceu ? 'Ganhou <span class="tag">' + reais(valendo) + '</span>' : acertos + ' de ' + n;
-    $('res-abaixo').textContent = venceu ? 'Todos os estados no lugar certo' : (acertos === 1 ? 'estado certo' : 'estados certos');
+    card.className = 'cartao res ' + (ganho ? 'ganhou' : 'perdeu');
+    $('res-acima').textContent = tudo ? 'Acertou os ' + n + '!'
+      : ganho ? 'Acertou ' + acertos + ' de ' + n + '!'
+      : porTempo ? 'Acabou o tempo!' : 'Não foi dessa vez!';
+    titulo.innerHTML = ganho ? 'Ganhou <span class="tag">' + reais(ganho) + '</span>' : acertos + ' de ' + n;
+    $('res-abaixo').textContent = tudo ? 'Todos os estados no lugar certo'
+      : ganho ? (falta === 1 ? 'Faltou 1' : 'Faltaram ' + falta) + ' para os ' + reais(valendo)
+      : (acertos === 1 ? 'estado certo' : 'estados certos');
     $('res-prox').hidden = !passaAVez();
     $('res-prox').lastChild.textContent = reais(e[degrau]);
-    $('ver').textContent = venceu ? 'Ver o mapa' : 'Ver resposta';
+    $('ver').textContent = tudo ? 'Ver o mapa' : 'Ver resposta';
     $('denovo').textContent = passaAVez() ? 'Próxima pessoa' : 'Jogar de novo';
     $('resultado').hidden = false;
-    var f = venceu ? 112 : 92;
+    var f = ganho ? 112 : 92;
     titulo.style.fontSize = f + 'px';
     while (f > 48 && card.offsetWidth > G.W - 90) { f -= 6; titulo.style.fontSize = f + 'px'; }
-    if (venceu) {
+    if (tudo) {
       som.vitoria();
-      confete();
+      confete(150);
       vibra([60, 60, 60, 60, 200]);
+    } else if (ganho) {
+      som.quase();
+      confete(60);
+      vibra([60, 60, 120]);
     } else {
       som.derrota();
     }
@@ -930,7 +1025,7 @@ export const CLIENTE = String.raw`
     linhas.classList.add('esconde');
     arrumarRotulos();
     setTimeout(function () { linhas.classList.remove('esconde'); }, 650);
-    mostrarCartao(ganhou ? 'Ganhou' : 'Acertou', ganhou ? reais(valendo) : acertos + ' de ' + n, ganhou ? 'ok' : '');
+    mostrarCartao(ganho ? 'Ganhou' : 'Acertou', ganho ? reais(ganho) : acertos + ' de ' + n, ganho ? 'ok' : '');
     var bt = $('confirmar');
     bt.disabled = false;
     bt.className = 'bt bt-tinta';
@@ -949,6 +1044,8 @@ export const CLIENTE = String.raw`
     vez = 0;
     nasceuUF = null;
     ganhou = false;
+    ganho = 0;
+    errosVistos = 0;
     ['resultado', 'pausa', 'nasceu', 'contagem'].forEach(function (id) { $(id).hidden = true; });
     $('confete').innerHTML = '';
     limparRotulos();
@@ -967,11 +1064,11 @@ export const CLIENTE = String.raw`
     $('inicio').classList.remove('saiu');
   }
 
-  function confete() {
+  function confete(qtd) {
     var caixa = $('confete');
     if (!caixa.animate) return;
     var cores = ['#12b56d', '#ff3b55', '#2f6df6', '#ffffff', '#ff7ac1', '#ffd84d'];
-    for (var i = 0; i < 150; i++) {
+    for (var i = 0; i < qtd; i++) {
       var d = cria('i'), tam = 12 + Math.random() * 16;
       d.style.cssText = 'left:' + (Math.random() * 100) + '%;width:' + tam + 'px;height:' + (tam * (0.4 + Math.random() * 0.6)) +
         'px;background:' + cores[i % cores.length] + ';border-radius:' + (Math.random() < 0.3 ? '50%' : '3px');
@@ -1002,13 +1099,23 @@ export const CLIENTE = String.raw`
 
   // ------------------------------------------------------------ ajustes
   function pintarAjustes() {
-    var e = escada();
+    var e = escada(), n = cfg.qtd;
+    $('rot-a0').textContent = rotAcertos(n);
+    $('rot-a1').textContent = rotAcertos(n - 1);
+    $('rot-a2').textContent = rotAcertos(n - 2);
     $('pr-valor').textContent = reais(cfg.premio);
-    $('teto-valor').textContent = cfg.sobe > 0 ? reais(cfg.teto) : '—';
-    if (cfg.sobe > 0) $('teto-passo').classList.remove('off'); else $('teto-passo').classList.add('off');
+    $('e1-valor').textContent = cfg.errou1 ? reais(cfg.errou1) : 'Nada';
+    $('e2-valor').textContent = cfg.errou2 ? reais(cfg.errou2) : 'Nada';
+    var nada = cfg.errou2 ? n - 3 : n - 2;
+    $('quase-obs').textContent = !cfg.errou1 ? 'Errou um, perdeu: só ganha quem acerta todos.'
+      : nada > 0 ? 'Com ' + nada + ' ou menos, não ganha nada.' : '';
+    $('teto-valor').textContent = reais(cfg.teto);
+    $('lin-teto').hidden = !(cfg.sobe > 0);
+    $('lin-agora').hidden = e.length < 2;
+    $('agora-obs').hidden = e.length < 2;
     $('sobe-obs').textContent = e.length > 1
-      ? 'Quem erra passa a vez: a próxima pessoa joga valendo ' + reais(cfg.sobe) + ' a mais, até ' + reais(e[e.length - 1]) + '.'
-      : 'O prêmio fica igual para todo mundo.';
+      ? 'Se não acertar todos, a próxima pessoa joga valendo ' + reais(cfg.sobe) + ' a mais, até ' + reais(e[e.length - 1]) + '. Quem acerta todos volta para ' + reais(cfg.premio) + '.'
+      : 'O prêmio é o mesmo para todo mundo.';
     $('agoras').innerHTML = e.map(function (v, i) {
       return '<button type="button" class="chip" data-degrau="' + i + '">' + milhar(v) + '</button>';
     }).join('');
@@ -1065,14 +1172,15 @@ export const CLIENTE = String.raw`
     if (!c) return;
     var i, op, valorAntes = escada()[degrau], mexeu = '';
     if (c.hasAttribute('data-aba')) { trocarAba(c.getAttribute('data-aba')); return; }
-    if (c.id === 'pr-mais') {
-      for (i = 0; i < PREMIOS.length - 1 && PREMIOS[i] <= cfg.premio; i++);
-      cfg.premio = PREMIOS[i];
+    if (c.id === 'pr-mais' || c.id === 'pr-menos') {
+      cfg.premio = passoEm(PREMIOS, cfg.premio, c.id === 'pr-mais');
       mexeu = 'zera';
-    } else if (c.id === 'pr-menos') {
-      for (i = PREMIOS.length - 1; i > 0 && PREMIOS[i] >= cfg.premio; i--);
-      cfg.premio = PREMIOS[i];
-      mexeu = 'zera';
+    } else if (c.id === 'e1-mais' || c.id === 'e1-menos') {
+      cfg.errou1 = passoEm(QUASE, cfg.errou1, c.id === 'e1-mais');
+      mexeu = 'mantem';
+    } else if (c.id === 'e2-mais' || c.id === 'e2-menos') {
+      cfg.errou2 = passoEm(QUASE, cfg.errou2, c.id === 'e2-mais');
+      mexeu = 'mantem';
     } else if (c.id === 'teto-mais') {
       op = opcoesTeto();
       for (i = 0; i < op.length && op[i] <= cfg.teto; i++);
@@ -1084,9 +1192,10 @@ export const CLIENTE = String.raw`
       if (i >= 0) cfg.teto = op[i];
       mexeu = 'mantem';
     } else if (c.hasAttribute('data-sobe')) {
+      var subia = cfg.sobe > 0;
       cfg.sobe = +c.getAttribute('data-sobe');
-      // começou a subir agora: o teto padrão fica 5 degraus acima do começo
-      if (cfg.sobe > 0 && cfg.teto <= cfg.premio) cfg.teto = cfg.premio + 5 * cfg.sobe;
+      // começou a subir agora: o teto (escondido enquanto não subia) fica 5 degraus acima do começo
+      if (cfg.sobe > 0 && (!subia || cfg.teto <= cfg.premio)) cfg.teto = cfg.premio + 5 * cfg.sobe;
       mexeu = 'mantem';
     }
     else if (c.hasAttribute('data-degrau')) { degrau = +c.getAttribute('data-degrau'); mexeu = 'degrau'; }

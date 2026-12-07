@@ -352,7 +352,7 @@ também menos o nível) e também valem pelo endereço:
 
 ## Jogo dos Estados
 
-Jogo de gravação "Por R$ 500 você acha 10 estados no mapa?", em `/jogos/estados`
+Jogo de gravação "Por R$ 1.000 você acha 10 estados no mapa?", em `/jogos/estados`
 (`src/app/jogos/estados/route.ts`). Mesmo esquema do Jogo dos Órgãos: HTML puro gerado no build (`force-static`),
 sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
 
@@ -364,8 +364,8 @@ sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
 
 Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **O jogo não diz se acertou**:
 o nome fica no estado onde ela tocou (um nome por estado) e segue para o próximo. Depois do último, "Conferir"
-revela um por um (os certos primeiro, os errados no fim) e o placar sobe. **Errou um, perdeu**: para ganhar tem que
-acertar todos. "Ver resposta" leva cada nome errado para o estado certo. Se um nome não cabe em cima do estado, ele
+revela um por um (os certos primeiro, os errados no fim) e o placar sobe. "Ver resposta" leva cada nome errado
+para o estado certo. Se um nome não cabe em cima do estado, ele
 vai para o lugar livre mais perto com uma linha até o estado (`arrumarRotulos` em `cliente.ts`).
 
 Tempo: cada pessoa tem **2 minutos** no total (padrão; relógio na tela e "Só 2 minutos" na abertura). Começa com
@@ -373,15 +373,22 @@ Tempo: cada pessoa tem **2 minutos** no total (padrão; relógio na tela e "Só 
 começa sozinha (os que faltaram aparecem juntos, no fim).
 
 Padrão: 10 estados, nível Médio, **sempre sorteados e em ordem sorteada**, sem repetir os da pessoa anterior. O DF
-fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a pergunta seja o DF. Prêmio: **R$ 500, subindo R$ 100
-a cada pessoa que erra, até R$ 1.000** (a escada do jogo dos órgãos; quem ganha zera). Nos ajustes ainda dá para fixar
+fica dentro de Goiás: tocar nele vale como Goiás, a não ser que a pergunta seja o DF. Nos ajustes ainda dá para fixar
 o primeiro (Paraná) e fazer o último ser onde a pessoa nasceu (escolhido antes de começar), mas o padrão é sortear.
 
+Prêmio: **R$ 1.000 para quem acerta os 10, desde a primeira pessoa; 9 acertos levam R$ 200 e 8 acertos, R$ 100**; com
+7 ou menos, nada. A escada (8, 9 e 10 acertos) aparece na abertura e no painel, embaixo das bolinhas; na conferência
+cada faixa acende quando a pessoa chega nela e apaga quando os erros já não deixam chegar (`marcarEscada`). Nos ajustes
+as faixas são "todos", "erra 1" e "erra 2" (com 5 estados: 5, 4 e 3 acertos); zerando as duas de baixo, volta o
+"Errou um, perdeu". Opcional (padrão desligado): o prêmio de acertar todos sobe a cada pessoa que não leva os 10, até um
+teto (como a escada do jogo dos órgãos; quem leva os 10 zera).
+
 Ajustes (quantos estados, nível, primeiro, último, tempo, som e prêmio) ficam no `localStorage` (chave
-`jogo-estados-3`; as antigas `-2` e `-1` são aproveitadas, menos tempo, primeiro e último, e da `-1` também menos o
-prêmio) e valem pelo endereço:
-`/jogos/estados?premio=500&sobe=100&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0`
-(`tempo` em segundos, `0` = sem tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu).
+`jogo-estados-4`; as antigas `-3`, `-2` e `-1` são aproveitadas, menos o prêmio, e das `-2` e `-1` também menos tempo,
+primeiro e último) e valem pelo endereço:
+`/jogos/estados?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0`
+(`errou1`/`errou2` = quem erra 1 ou 2, `0` = nada; `sobe=100` liga a subida até `teto`; `tempo` em segundos, `0` = sem
+tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu).
 A página tem `noindex`.
 
 ## Deploy

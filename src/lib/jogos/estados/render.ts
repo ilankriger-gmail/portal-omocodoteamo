@@ -9,7 +9,7 @@ const IC_RELOGIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" 
 const IC_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /**
- * Página do jogo "Por R$ 500 você acha 10 estados no mapa?" (o prêmio sobe a cada pessoa que erra).
+ * Página do jogo "Por R$ 1.000 você acha 10 estados no mapa?" (acertou 9, leva R$ 200; acertou 8, R$ 100).
  * HTML único e completo: estilo, script e o mapa vão embutidos, sem nenhuma requisição extra.
  */
 function montarPagina(): string {
@@ -22,10 +22,10 @@ function montarPagina(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Estados no mapa</title>
-<meta name="description" content="Por R$ 500 você acha 10 estados no mapa do Brasil sem nomes? Errou um, perdeu.">
+<meta name="description" content="Por R$ 1.000 você acha 10 estados no mapa do Brasil sem nomes? Acertou 9, leva R$ 200. Acertou 8, leva R$ 100.">
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:title" content="Estados no mapa">
-<meta property="og:description" content="Por R$ 500 você acha 10 estados no mapa do Brasil sem nomes?">
+<meta property="og:description" content="Por R$ 1.000 você acha 10 estados no mapa do Brasil sem nomes?">
 <meta name="theme-color" content="#ffcc33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,17 +40,17 @@ function montarPagina(): string {
 <div id="mapa" class="mapa"></div>
 <div id="nomes"><svg id="linhas" aria-hidden="true"></svg></div>
 <div id="painel">
-<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 500</b></div><div id="relogio" class="relogio longo" hidden><b>2:00</b><span>min</span></div></div>
+<div class="topo-painel"><div id="premio" class="premio"><span>Valendo</span><b>R$ 1.000</b></div><div id="relogio" class="relogio longo" hidden><b>2:00</b><span>min</span></div></div>
 <div id="pergunta" class="pergunta"><p id="ultimo" class="ultimo" hidden>O último: onde você nasceu</p><span class="rot-p">Ache no mapa</span><b id="nome-uf"><span>?</span></b></div>
-<div class="progresso"><b id="placar"><span>0 de 10</span></b><div id="bolinhas" class="bolinhas"></div></div>
+<div class="progresso"><b id="placar"><span>0 de 10</span></b><div id="bolinhas" class="bolinhas"></div><div id="escada" class="escada"></div></div>
 <div class="base-painel"><button id="menu-btn" class="rd" type="button" aria-label="Pausar">${IC_PAUSA}</button><button id="confirmar" class="bt bt-verde" type="button" disabled><span>Toque no mapa</span></button></div>
 </div>
 </div>
 
 <section id="inicio" class="tela">
 <div class="ini-txt">
-<h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 500</span><br>você acha<br><span id="ini-qtd">10</span> estados<br><span class="faixa">no mapa?</span></h1>
-<div id="regras" class="regras"><span id="regra-tempo" class="regra">${IC_RELOGIO}<b>Só 2 minutos</b></span><span class="regra erro">${IC_X}<b>Errou um, perdeu</b></span></div>
+<h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 1.000</span><br>você acha<br><span id="ini-qtd">10</span> estados<br><span class="faixa">no mapa?</span></h1>
+<div id="regras" class="regras"><span id="regra-tempo" class="regra">${IC_RELOGIO}<b>Só 2 minutos</b></span><div id="ini-escada" class="escada"></div><span id="regra-erro" class="regra erro" hidden>${IC_X}<b>Errou um, perdeu</b></span></div>
 <button id="comecar" class="bt bt-verde bt-g" type="button">Começar</button>
 </div>
 <div id="ini-arte" class="ini-arte"></div>
@@ -80,12 +80,15 @@ function montarPagina(): string {
 <div class="lin"><span class="rot">Som</span><div class="chips" id="sons"></div></div>
 </div>
 <div class="painel fora" id="painel-premio">
-<div class="lin"><span class="rot">Começa</span><div class="passo"><button id="pr-menos" class="rd" type="button" aria-label="Diminuir prêmio inicial">−</button><b id="pr-valor">R$ 500</b><button id="pr-mais" class="rd" type="button" aria-label="Aumentar prêmio inicial">+</button></div></div>
-<div class="lin"><span class="rot">Errou</span><div class="chips" id="sobes"></div></div>
+<div class="lin"><span class="rot" id="rot-a0">10 acertos</span><div class="passo"><button id="pr-menos" class="rd" type="button" aria-label="Diminuir o prêmio de quem acerta todos">−</button><b id="pr-valor">R$ 1.000</b><button id="pr-mais" class="rd" type="button" aria-label="Aumentar o prêmio de quem acerta todos">+</button></div></div>
+<div class="lin"><span class="rot" id="rot-a1">9 acertos</span><div class="passo"><button id="e1-menos" class="rd" type="button" aria-label="Diminuir o prêmio de quem erra um">−</button><b id="e1-valor">R$ 200</b><button id="e1-mais" class="rd" type="button" aria-label="Aumentar o prêmio de quem erra um">+</button></div></div>
+<div class="lin"><span class="rot" id="rot-a2">8 acertos</span><div class="passo"><button id="e2-menos" class="rd" type="button" aria-label="Diminuir o prêmio de quem erra dois">−</button><b id="e2-valor">R$ 100</b><button id="e2-mais" class="rd" type="button" aria-label="Aumentar o prêmio de quem erra dois">+</button></div></div>
+<p class="obs" id="quase-obs"></p>
+<div class="lin"><span class="rot">Sobe</span><div class="chips" id="sobes"></div></div>
 <p class="obs" id="sobe-obs"></p>
-<div class="lin"><span class="rot">Até</span><div class="passo" id="teto-passo"><button id="teto-menos" class="rd" type="button" aria-label="Diminuir valor máximo">−</button><b id="teto-valor">R$ 1.000</b><button id="teto-mais" class="rd" type="button" aria-label="Aumentar valor máximo">+</button></div></div>
-<div class="lin"><span class="rot">Agora</span><div class="chips" id="agoras"></div></div>
-<p class="obs" id="agora-obs"></p>
+<div class="lin" id="lin-teto" hidden><span class="rot">Até</span><div class="passo" id="teto-passo"><button id="teto-menos" class="rd" type="button" aria-label="Diminuir valor máximo">−</button><b id="teto-valor">R$ 1.000</b><button id="teto-mais" class="rd" type="button" aria-label="Aumentar valor máximo">+</button></div></div>
+<div class="lin" id="lin-agora" hidden><span class="rot">Agora</span><div class="chips" id="agoras"></div></div>
+<p class="obs" id="agora-obs" hidden></p>
 </div>
 </div>
 <button id="fechar-ajustes" class="bt bt-verde" type="button">Pronto</button>
@@ -102,7 +105,7 @@ function montarPagina(): string {
 <p class="acima" id="res-acima"></p>
 <h2 id="res-titulo"></h2>
 <p class="abaixo" id="res-abaixo"></p>
-<p class="prox" id="res-prox" hidden>Próxima pessoa joga valendo<span class="tag">R$ 600</span></p>
+<p class="prox" id="res-prox" hidden>Próxima pessoa joga valendo<span class="tag">R$ 1.100</span></p>
 <div class="par"><button id="ver" class="bt" type="button">Ver resposta</button><button id="denovo" class="bt bt-verde" type="button">Jogar de novo</button></div>
 </div></div>
 
