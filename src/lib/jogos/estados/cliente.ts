@@ -325,25 +325,30 @@ export const CLIENTE = String.raw`
     for (i = 0; i < ts.length; i++) mapa.siglas[ts[i].getAttribute('data-uf')] = ts[i];
   }
 
-  // Calcula onde ficam o painel e o mapa (o mapa ocupa o que sobra à direita).
+  // Calcula onde ficam o painel e o mapa (o mapa ocupa o que sobra à direita). O Brasil fica o
+  // maior possível: sempre que a largura deixa (celular deitado ou em pé, notebook), vai de cima a
+  // baixo da tela, com o contorno encostando nas bordas. A conta usa a caixa do Brasil dentro do
+  // desenho (J.caixa), sem a margem em volta.
+  var FOLGA_MAPA = 3;         // só para não cortar a linha do contorno
   function arrumar() {
     if (!G.W) return;
-    var W = G.W;
+    var W = G.W, cx = J.caixa;
     var pw = Math.max(470, Math.round(W * 0.34));
     palco.style.setProperty('--pw', pw + 'px');
-    var livre = W - MARGEM - pw - 40 - MARGEM;
-    var s = Math.min(livre / J.w, 950 / J.h);
+    var x0 = MARGEM + pw + 40, livre = W - x0 - 14;
+    var bw = cx.x1 - cx.x0, bh = cx.y1 - cx.y0;
+    var s = Math.min(livre / bw, (1000 - 2 * FOLGA_MAPA) / bh);
     var mw = J.w * s, mh = J.h * s;
     mapa.s = s;
-    mapa.x = MARGEM + pw + 40 + (livre - mw) / 2;
-    mapa.y = (1000 - mh) / 2;
+    mapa.x = x0 + (livre - bw * s) / 2 - cx.x0 * s;
+    mapa.y = (1000 - bh * s) / 2 - cx.y0 * s;
     var el = $('mapa');
     el.style.left = mapa.x + 'px';
     el.style.top = mapa.y + 'px';
     el.style.width = mw + 'px';
     el.style.height = mh + 'px';
     // nomes do tamanho do mapa: em telas mais quadradas o mapa fica menor, e os nomes também
-    $('nomes').style.setProperty('--k', limita(s / 0.95, 0.72, 1).toFixed(3));
+    $('nomes').style.setProperty('--k', limita(s / 0.95, 0.72, 1.07).toFixed(3));
     encaixar($('nome-uf'), pw - 70, 96, 30);
     encaixar($('placar'), pw - 20, 56, 30);
     encaixar($('confirmar'), pw - 64 - 22 - 40, 48, 22);
@@ -620,9 +625,9 @@ export const CLIENTE = String.raw`
   function ajustarTitulo() {
     var t = $('titulo');
     if (!t || !G.W) return;
-    // o mapa da direita: no máximo 70% do tamanho, sem sair da tela; a coluna de texto vai
-    // até pouco antes dele
-    var ms = Math.min(0.7, (G.W * 0.44 - 50) / J.w), mw = J.w * ms;
+    // o mapa da direita: 70% do tamanho, sem sair da tela; em tela bem larga (celular), maior,
+    // quase de cima a baixo, sem apertar o título. A coluna de texto vai até pouco antes dele.
+    var ms = Math.max(Math.min(0.7, (G.W * 0.44 - 50) / J.w), Math.min(0.9, (G.W - 1150) / J.w)), mw = J.w * ms;
     var mx = Math.min(G.W * 0.80, G.W - 30 - mw / 2);
     var arte = $('ini-arte');
     arte.style.setProperty('--ms', ms);

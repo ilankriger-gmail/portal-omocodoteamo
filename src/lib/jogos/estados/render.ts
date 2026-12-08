@@ -9,12 +9,29 @@ const IC_RELOGIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" 
 const IC_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /**
+ * Onde o Brasil está dentro da régua do desenho (972 x 1000), sem a margem em volta. O jogo encaixa
+ * o mapa por esta caixa: assim o contorno encosta em cima e embaixo da tela.
+ */
+function caixaDoBrasil() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const u of UFS) {
+    const v = u.d.match(/-?\d+(?:\.\d+)?/g) ?? [];
+    for (let i = 0; i + 1 < v.length; i += 2) {
+      const x = Number(v[i]), y = Number(v[i + 1]);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  return { x0, y0, x1, y1 };
+}
+
+/**
  * Página do jogo "Por R$ 1.000 você acha 10 estados no mapa?" (acertou 9, leva R$ 200; acertou 8, R$ 100).
  * HTML único e completo: estilo, script e o mapa vão embutidos, sem nenhuma requisição extra.
  */
 function montarPagina(): string {
   // "<" escapado para os dados não fecharem a tag <script> por acidente.
-  const dados = JSON.stringify({ w: MAPA_W, h: MAPA_H, ufs: UFS, faixas: FAIXAS, niveis: NIVEIS }).replace(/</g, "\\u003c");
+  const dados = JSON.stringify({ w: MAPA_W, h: MAPA_H, caixa: caixaDoBrasil(), ufs: UFS, faixas: FAIXAS, niveis: NIVEIS }).replace(/</g, "\\u003c");
 
   return `<!doctype html>
 <html lang="pt-BR">

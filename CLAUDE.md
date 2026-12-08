@@ -362,6 +362,10 @@ sempre na horizontal, sem banco. Fica em `src/lib/jogos/estados`:
 - `dados.ts` — faixas de dificuldade dos estados (fácil, médio, difícil) e a mistura de cada nível
 - `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`), `render.ts`
 
+Tela: painel à esquerda e o mapa no resto. O Brasil fica o maior possível: sempre que a largura deixa (celular, deitado
+ou em pé, e notebook) ele vai de cima a baixo da tela, com o contorno encostando nas bordas. O encaixe usa a caixa do
+Brasil dentro do desenho (`caixa`, calculada em `render.ts`), sem a margem em volta; os nomes crescem junto com o mapa.
+
 Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **O jogo não diz se acertou**:
 o nome fica no estado onde ela tocou (um nome por estado) e segue para o próximo. Depois do último, "Conferir"
 revela um por um (os certos primeiro, os errados no fim) e o placar sobe. "Ver resposta" leva cada nome errado
