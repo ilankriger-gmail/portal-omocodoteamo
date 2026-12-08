@@ -50,6 +50,20 @@ export const CLIENTE = String.raw`
 
   var POR_UF = {};
   J.ufs.forEach(function (u) { POR_UF[u.uf] = u; });
+  // Contorno de cada UF em números (com o mapa aumentado, serve para achar a parte do estado que
+  // aparece na tela): aneis = [x, y, x, y, ...] de cada pedaço; cx = caixa do estado.
+  J.ufs.forEach(function (u) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    u.aneis = u.d.split('M').filter(Boolean).map(function (r) {
+      var v = r.match(/-?[0-9.]+/g).map(Number);
+      for (var i = 0; i + 1 < v.length; i += 2) {
+        x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]);
+        y0 = Math.min(y0, v[i + 1]); y1 = Math.max(y1, v[i + 1]);
+      }
+      return v;
+    });
+    u.cx = { x0: x0, y0: y0, x1: x1, y1: y1 };
+  });
   var TODAS = J.ufs.map(function (u) { return u.uf; }).filter(function (uf) { return uf !== 'DF'; });
 
   var IC_OK = '<svg class="ic ic-ok" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
@@ -61,6 +75,9 @@ export const CLIENTE = String.raw`
   var QTDS = [5, 8, 10, 12, 15];
   var TEMPOS = [0, 60, 90, 120, 180];
   var QUASE = [0].concat(PREMIOS);
+  // Tamanho do mapa no jogo ("+" e "−"), em % do encaixe. Para no 120%: aí cada estado ainda mostra
+  // pelo menos uns 60% dele; em 130%, Roraima e Rio Grande do Sul ficariam com só um terço.
+  var ZOOMS = [100, 110, 120];
   var GUARDA = 'jogo-estados-4';
   // premio = quanto vale acertar todos (R$ 1.000); errou1 / errou2 = quanto leva quem acerta todos
   //   menos 1 / menos 2 (com 10 estados: 9 acertos = R$ 200, 8 acertos = R$ 100; 0 = nada)
@@ -69,7 +86,8 @@ export const CLIENTE = String.raw`
   // qtd = quantos estados; primeiro = UF que abre todas as rodadas ('' = sorteado, o padrão)
   // nasceu = o último estado é onde a pessoa nasceu (padrão: não, também é sorteado)
   // tempo = segundos que a pessoa tem para pôr todos os nomes (0 = sem tempo)
-  var cfg = { premio: 1000, sobe: 0, teto: 1000, errou1: 200, errou2: 100, qtd: 10, nivel: 'medio', primeiro: '', nasceu: false, tempo: 120, som: true };
+  // mapa = tamanho do mapa no jogo, em % (100 = de cima a baixo da tela; mais que isso corta as pontas)
+  var cfg = { premio: 1000, sobe: 0, teto: 1000, errou1: 200, errou2: 100, qtd: 10, nivel: 'medio', primeiro: '', nasceu: false, tempo: 120, som: true, mapa: 100 };
 
   var MAX_DEGRAUS = 12;
   function normalizarEscada() {
@@ -118,7 +136,7 @@ export const CLIENTE = String.raw`
       if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0
+    // ?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0&mapa=100
     try {
       var q = new URLSearchParams(location.search), n;
       n = parseInt(q.get('premio'), 10); if (n > 0 && n <= 1000000) cfg.premio = n;
@@ -131,11 +149,13 @@ export const CLIENTE = String.raw`
       if (q.get('nivel')) cfg.nivel = q.get('nivel');
       if (q.get('primeiro') !== null) cfg.primeiro = q.get('primeiro').toUpperCase() === 'SORTEADO' ? '' : q.get('primeiro').toUpperCase();
       if (q.get('nasceu') === '1' || q.get('nasceu') === '0') cfg.nasceu = q.get('nasceu') === '1';
+      n = parseInt(q.get('mapa'), 10); if (n > 0) cfg.mapa = n;
     } catch (e) {}
     if (!J.niveis.some(function (v) { return v.id === cfg.nivel; })) cfg.nivel = 'medio';
     if (cfg.primeiro && !POR_UF[cfg.primeiro]) cfg.primeiro = '';
     cfg.qtd = limita(Math.round(cfg.qtd) || 10, 3, 20);
     cfg.tempo = limita(Math.round(cfg.tempo) || 0, 0, 600);
+    cfg.mapa = limita(Math.round(cfg.mapa) || 100, ZOOMS[0], ZOOMS[ZOOMS.length - 1]);
     normalizarEscada();
   })();
 
@@ -293,7 +313,7 @@ export const CLIENTE = String.raw`
   var ganhou = false;          // levou o prêmio de acertar todos
   var ganho = 0;              // quanto levou (todos, errou 1 ou errou 2; 0 = nada)
   var errosVistos = 0;        // erros já mostrados na conferência (apagam as faixas da escada)
-  var mapa = { x: 0, y: 0, s: 1, svg: null, paths: {}, siglas: {} };
+  var mapa = { x: 0, y: 0, s: 1, z: 1, svg: null, paths: {}, siglas: {}, pontos: {} };
 
   function regiaoSlug(r) { return { 'Norte': 'norte', 'Nordeste': 'nordeste', 'Centro-Oeste': 'co', 'Sudeste': 'sudeste', 'Sul': 'sul' }[r] || 'co'; }
   function tamSigla(u) { return u.area > 15000 ? 34 : u.area > 6000 ? 28 : u.area > 2000 ? 21 : 15; }
@@ -323,13 +343,20 @@ export const CLIENTE = String.raw`
     var ps = caixa.querySelectorAll('path[data-uf]'), ts = caixa.querySelectorAll('text[data-uf]');
     for (var i = 0; i < ps.length; i++) mapa.paths[ps[i].getAttribute('data-uf')] = ps[i];
     for (i = 0; i < ts.length; i++) mapa.siglas[ts[i].getAttribute('data-uf')] = ts[i];
+    moverSiglas();
   }
 
   // Calcula onde ficam o painel e o mapa (o mapa ocupa o que sobra à direita). O Brasil fica o
   // maior possível: sempre que a largura deixa (celular deitado ou em pé, notebook), vai de cima a
   // baixo da tela, com o contorno encostando nas bordas. A conta usa a caixa do Brasil dentro do
   // desenho (J.caixa), sem a margem em volta.
+  // O "+" aumenta a partir daí (cfg.mapa, até 120%): em cima e embaixo as pontas ficam cortadas; para
+  // os lados o mapa nunca passa do espaço dele (nem para baixo do painel, nem para fora da tela).
   var FOLGA_MAPA = 3;         // só para não cortar a linha do contorno
+  // Com o mapa mais alto que a tela, o meio do corte fica um pouco acima do meio do Brasil (500):
+  // cortando no meio, Roraima (lá em cima) perderia bem mais do que o Rio Grande do Sul (embaixo).
+  var MEIO_CORTE = 487;
+  var zoomMax = 1;            // quanto o mapa ainda pode crescer nesta tela (1 = nada)
   function arrumar() {
     if (!G.W) return;
     var W = G.W, cx = J.caixa;
@@ -337,23 +364,124 @@ export const CLIENTE = String.raw`
     palco.style.setProperty('--pw', pw + 'px');
     var x0 = MARGEM + pw + 40, livre = W - x0 - 14;
     var bw = cx.x1 - cx.x0, bh = cx.y1 - cx.y0;
-    var s = Math.min(livre / bw, (1000 - 2 * FOLGA_MAPA) / bh);
+    var cabe = Math.min(livre / bw, (1000 - 2 * FOLGA_MAPA) / bh);
+    zoomMax = limita(livre / (bw * cabe), 1, ZOOMS[ZOOMS.length - 1] / 100);
+    var z = Math.min(cfg.mapa / 100, zoomMax), s = cabe * z;
     var mw = J.w * s, mh = J.h * s;
     mapa.s = s;
+    mapa.z = z;
     mapa.x = x0 + (livre - bw * s) / 2 - cx.x0 * s;
-    mapa.y = (1000 - bh * s) / 2 - cx.y0 * s;
+    // faixa do desenho que aparece na tela (de cima a baixo): o Brasil inteiro, centrado, ou o corte
+    var alto = 1000 / s;
+    var topo = alto >= bh ? (cx.y0 + cx.y1 - alto) / 2 : limita(MEIO_CORTE - alto / 2, cx.y0, cx.y1 - alto);
+    mapa.y = -topo * s;
     var el = $('mapa');
     el.style.left = mapa.x + 'px';
     el.style.top = mapa.y + 'px';
     el.style.width = mw + 'px';
     el.style.height = mh + 'px';
-    // nomes do tamanho do mapa: em telas mais quadradas o mapa fica menor, e os nomes também
-    $('nomes').style.setProperty('--k', limita(s / 0.95, 0.72, 1.07).toFixed(3));
+    // nomes do tamanho do mapa: em telas mais quadradas o mapa fica menor, e os nomes também; com o
+    // mapa aumentado no "+", crescem junto
+    $('nomes').style.setProperty('--k', (limita(cabe / 0.95, 0.72, 1.07) * z).toFixed(3));
+    pontosVisiveis();
+    pintarZoom();
     encaixar($('nome-uf'), pw - 70, 96, 30);
     encaixar($('placar'), pw - 20, 56, 30);
     encaixar($('confirmar'), pw - 64 - 22 - 40, 48, 22);
     caberEscada();
     arrumarRotulos();
+  }
+
+  // Ponto de cada estado (onde ficam o nome e, no mapa final, a sigla): o do desenho (lx, ly) ou,
+  // com o mapa aumentado e esse ponto fora da tela (Roraima, Amapá, Rio Grande do Sul), o meio da
+  // parte do estado que aparece.
+  var BORDA_PONTO = 36;       // o ponto fica pelo menos a isso da borda de cima e da de baixo
+  function pontosVisiveis() {
+    var ya = (BORDA_PONTO - mapa.y) / mapa.s, yb = (1000 - BORDA_PONTO - mapa.y) / mapa.s;
+    mapa.pontos = {};
+    J.ufs.forEach(function (u) {
+      var p = { x: u.lx, y: u.ly };
+      if (u.ly < ya || u.ly > yb) p = meioVisivel(u, ya, yb) || { x: u.lx, y: limita(u.ly, ya, yb) };
+      mapa.pontos[u.uf] = p;
+    });
+    moverSiglas();
+  }
+  function moverSiglas() {
+    J.ufs.forEach(function (u) {
+      var t = mapa.siglas[u.uf], p = mapa.pontos[u.uf];
+      if (t && p) { t.setAttribute('x', p.x.toFixed(1)); t.setAttribute('y', p.y.toFixed(1)); }
+    });
+  }
+  // Dentro da faixa que aparece (de ya a yb, na régua do desenho): o ponto do estado mais longe das
+  // bordas dele e das bordas da tela.
+  function meioVisivel(u, ya, yb) {
+    var c = u.cx, t0 = Math.max(c.y0, ya), t1 = Math.min(c.y1, yb), N = 30, melhor = null, nota = 0;
+    if (t1 <= t0) return null;
+    for (var i = 0; i <= N; i++) {
+      for (var j = 0; j <= N; j++) {
+        var x = c.x0 + (c.x1 - c.x0) * i / N, y = t0 + (t1 - t0) * j / N;
+        if (!dentro(u, x, y)) continue;
+        var d = Math.min(y - ya, yb - y, distBorda(u, x, y));
+        if (d > nota) { nota = d; melhor = { x: x, y: y }; }
+      }
+    }
+    return melhor;
+  }
+  function dentro(u, x, y) {
+    var c = false;
+    u.aneis.forEach(function (a) {
+      for (var i = 0, j = a.length - 2; i + 1 < a.length; j = i, i += 2) {
+        var xi = a[i], yi = a[i + 1], xj = a[j], yj = a[j + 1];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+      }
+    });
+    return c;
+  }
+  function distBorda(u, x, y) {
+    var m = Infinity;
+    u.aneis.forEach(function (a) {
+      for (var i = 0, j = a.length - 2; i + 1 < a.length; j = i, i += 2) {
+        var ax = a[j], ay = a[j + 1], dx = a[i] - ax, dy = a[i + 1] - ay, q = dx * dx + dy * dy;
+        var t = q ? limita(((x - ax) * dx + (y - ay) * dy) / q, 0, 1) : 0;
+        var ex = ax + t * dx - x, ey = ay + t * dy - y;
+        m = Math.min(m, ex * ex + ey * ey);
+      }
+    });
+    return Math.sqrt(m);
+  }
+
+  // ------------------------------------------------------------ tamanho do mapa ("+" e "−")
+  // Fica salvo no aparelho. Só existe na tela do jogo (na abertura o mapa é só enfeite).
+  function pintarZoom() {
+    var z = Math.min(cfg.mapa / 100, zoomMax);
+    $('zoom-menos').classList.toggle('fim', z <= 1.001);
+    $('zoom-mais').classList.toggle('fim', z >= zoomMax - 0.001);
+  }
+  var avisoZoom = 0;
+  function avisarZoom(texto) {
+    var el = $('zoom-aviso');
+    el.textContent = texto;
+    el.classList.remove('some');
+    clearTimeout(avisoZoom);
+    avisoZoom = setTimeout(function () { el.classList.add('some'); }, 1300);
+  }
+  function mudarZoom(mais) {
+    if (estado === 'inicio' || estado === 'nasceu') return;
+    var agora = Math.round(Math.min(cfg.mapa / 100, zoomMax) * 100), teto = Math.round(zoomMax * 100);
+    if (mais && agora >= teto) {
+      avisarZoom(teto >= ZOOMS[ZOOMS.length - 1] ? 'Máximo: ' + teto + '%' : 'Maior não cabe nesta tela');
+      som.trava();
+      return;
+    }
+    var novo = passoEm(ZOOMS, agora, mais);
+    if (novo === agora) { avisarZoom('Mapa ' + agora + '%'); return; }
+    cfg.mapa = novo;
+    salvar();
+    // tudo muda junto: o mapa e os nomes (sem os nomes escorregando até o lugar novo)
+    rotulos.forEach(function (r) { r.el.classList.add('sem'); });
+    arrumar();
+    avisarZoom('Mapa ' + Math.round(mapa.z * 100) + '%');
+    som.pega();
   }
 
   // ------------------------------------------------------------ nomes no mapa
@@ -384,8 +512,8 @@ export const CLIENTE = String.raw`
     return null;
   }
   function ancora(uf) {
-    var u = POR_UF[uf];
-    return { x: mapa.x + u.lx * mapa.s, y: mapa.y + u.ly * mapa.s };
+    var p = mapa.pontos[uf] || { x: POR_UF[uf].lx, y: POR_UF[uf].ly };
+    return { x: mapa.x + p.x * mapa.s, y: mapa.y + p.y * mapa.s };
   }
 
   // Linha do ponto do estado até a borda mais perto do nome (null: o nome está em cima do ponto).
@@ -416,6 +544,9 @@ export const CLIENTE = String.raw`
     var siglas = [];
     if (final) J.ufs.forEach(function (u) { if (!rotulos.some(function (r) { return r.uf === u.uf; })) siglas.push(ancora(u.uf)); });
     var postos = [], segs = [], linhas = '';
+    // os nomes também desviam dos botões "+" e "−" do mapa (no canto de baixo, à direita)
+    var zb = $('zoom');
+    if (zb.offsetWidth) postos.push({ l: zb.offsetLeft - 12, t: zb.offsetTop - 12, r: zb.offsetLeft + zb.offsetWidth + 12, b: zb.offsetTop + zb.offsetHeight + 12 });
     ordem.forEach(function (r, k) {
       var a = ancoras[k], w = r.el.firstChild.offsetWidth, h = r.el.firstChild.offsetHeight;
       var sx = (w + folga) / 2, sy = (h + folga) / 2, cands = [], gx, gy;
@@ -775,7 +906,8 @@ export const CLIENTE = String.raw`
     var p = pt.matrixTransform(m.inverse());
     var melhor = null, menor = 40 * 40;
     J.ufs.forEach(function (u) {
-      var dx = u.lx - p.x, dy = u.ly - p.y, d = dx * dx + dy * dy;
+      var q = mapa.pontos[u.uf] || { x: u.lx, y: u.ly };
+      var dx = q.x - p.x, dy = q.y - p.y, d = dx * dx + dy * dy;
       if (d < menor) { menor = d; melhor = u.uf; }
     });
     return melhor;
@@ -1278,6 +1410,8 @@ export const CLIENTE = String.raw`
     $('pausa').hidden = false;
   });
   $('continuar').addEventListener('click', function () { $('pausa').hidden = true; ligarRelogio(true); });
+  $('zoom-mais').addEventListener('click', function () { mudarZoom(true); });
+  $('zoom-menos').addEventListener('click', function () { mudarZoom(false); });
   $('som-btn').addEventListener('click', function () {
     cfg.som = !cfg.som;
     salvar();
@@ -1287,6 +1421,8 @@ export const CLIENTE = String.raw`
 
   doc.addEventListener('keydown', function (e) {
     if (e.key === 'f' || e.key === 'F') telaCheia();
+    else if (e.key === '+' || e.key === '=') mudarZoom(true);
+    else if (e.key === '-') mudarZoom(false);
   });
   doc.addEventListener('visibilitychange', function () {
     if (doc.visibilityState === 'visible') {

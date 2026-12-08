@@ -366,6 +366,12 @@ Tela: painel à esquerda e o mapa no resto. O Brasil fica o maior possível: sem
 ou em pé, e notebook) ele vai de cima a baixo da tela, com o contorno encostando nas bordas. O encaixe usa a caixa do
 Brasil dentro do desenho (`caixa`, calculada em `render.ts`), sem a margem em volta; os nomes crescem junto com o mapa.
 
+Tamanho do mapa: no canto de baixo, à direita (no mar), "+" e "−" aumentam o mapa de 10 em 10%, **até 120%**. Passando
+de 100%, as pontas de cima e de baixo ficam cortadas (o corte fica um pouco acima do meio, `MEIO_CORTE`, para Roraima e
+Rio Grande do Sul perderem o mesmo tanto; em 120% cada estado ainda mostra uns 60%); para os lados o mapa nunca passa
+do espaço dele, então no notebook vai só até uns 113% e no iPad não cresce ("Maior não cabe nesta tela"). Estado com
+o ponto fora da tela ganha um ponto novo na parte que aparece (`pontosVisiveis`): é ali que ficam o nome e a sigla.
+
 Regras: aparece o nome de um estado, a pessoa toca no mapa e confirma em "É esse!". **O jogo não diz se acertou**:
 o nome fica no estado onde ela tocou (um nome por estado) e segue para o próximo. Depois do último, "Conferir"
 revela um por um (os certos primeiro, os errados no fim) e o placar sobe. "Ver resposta" leva cada nome errado
@@ -387,12 +393,12 @@ as faixas são "todos", "erra 1" e "erra 2" (com 5 estados: 5, 4 e 3 acertos); z
 "Errou um, perdeu". Opcional (padrão desligado): o prêmio de acertar todos sobe a cada pessoa que não leva os 10, até um
 teto (como a escada do jogo dos órgãos; quem leva os 10 zera).
 
-Ajustes (quantos estados, nível, primeiro, último, tempo, som e prêmio) ficam no `localStorage` (chave
+Ajustes (quantos estados, nível, primeiro, último, tempo, som, prêmio e tamanho do mapa) ficam no `localStorage` (chave
 `jogo-estados-4`; as antigas `-3`, `-2` e `-1` são aproveitadas, menos o prêmio, e das `-2` e `-1` também menos tempo,
 primeiro e último) e valem pelo endereço:
-`/jogos/estados?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0`
+`/jogos/estados?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0&mapa=100`
 (`errou1`/`errou2` = quem erra 1 ou 2, `0` = nada; `sobe=100` liga a subida até `teto`; `tempo` em segundos, `0` = sem
-tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu).
+tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu; `mapa` = tamanho do mapa, 100 a 120).
 A página tem `noindex`.
 
 ## Deploy

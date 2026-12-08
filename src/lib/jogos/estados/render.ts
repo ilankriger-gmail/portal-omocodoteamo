@@ -7,6 +7,8 @@ const IC_CHEIA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M
 const IC_PAUSA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>`;
 const IC_RELOGIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4.2l2.7 1.8M9.5 2.5h5M12 2.5V6"/></svg>`;
 const IC_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const IC_MAIS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+const IC_MENOS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>`;
 
 /**
  * Onde o Brasil está dentro da régua do desenho (972 x 1000), sem a margem em volta. O jogo encaixa
@@ -62,6 +64,7 @@ function montarPagina(): string {
 <div class="progresso"><b id="placar"><span>0 de 10</span></b><div id="bolinhas" class="bolinhas"></div><div id="escada" class="escada"></div></div>
 <div class="base-painel"><button id="menu-btn" class="rd" type="button" aria-label="Pausar">${IC_PAUSA}</button><button id="confirmar" class="bt bt-verde" type="button" disabled><span>Toque no mapa</span></button></div>
 </div>
+<div id="zoom" class="zoom"><button id="zoom-mais" class="rd" type="button" aria-label="Aumentar o mapa">${IC_MAIS}</button><button id="zoom-menos" class="rd" type="button" aria-label="Diminuir o mapa">${IC_MENOS}</button><p id="zoom-aviso" class="zoom-aviso some" aria-live="polite"></p></div>
 </div>
 
 <section id="inicio" class="tela">

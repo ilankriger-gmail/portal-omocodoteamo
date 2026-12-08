@@ -133,6 +133,14 @@ background:var(--papel);box-shadow:0 .16em 0 var(--tinta);white-space:nowrap;tra
 transition:transform .08s,box-shadow .08s;flex:none}
 .rd:active{transform:translateY(4px);box-shadow:0 1px 0 var(--tinta)}
 .rd svg{width:30px;height:30px;fill:none;stroke:var(--tinta);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+/* "+" e "−" do tamanho do mapa: no canto de baixo, à direita (no mar); o aviso aparece ao lado */
+.zoom{position:absolute;right:26px;bottom:40px;z-index:25;display:flex;flex-direction:column;gap:16px}
+.zoom .rd{width:70px;height:70px}
+.zoom .rd svg{width:34px;height:34px;stroke-width:3.8}
+.zoom .rd.fim{opacity:.4}
+.zoom-aviso{position:absolute;right:calc(100% + 18px);top:50%;transform:translateY(-50%);padding:12px 20px 14px;border-radius:18px;background:var(--tinta);color:var(--ouro);
+font-size:30px;letter-spacing:.04em;white-space:nowrap;pointer-events:none;transition:opacity .3s}
+.zoom-aviso.some{opacity:0}
 
 .bt{height:96px;padding:0 34px;border:4px solid var(--tinta);border-radius:24px;background:var(--papel);box-shadow:0 8px 0 var(--tinta);font-size:40px;letter-spacing:.02em;
 white-space:nowrap;display:inline-grid;place-items:center;transition:transform .08s,box-shadow .08s,background-color .2s}
