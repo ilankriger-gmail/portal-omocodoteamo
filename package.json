@@ -25,6 +25,7 @@
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@prisma/client": "^5.22.0",
     "@sparticuz/chromium": "^143.0.4",
     "@types/react-dropzone": "^4.2.2",

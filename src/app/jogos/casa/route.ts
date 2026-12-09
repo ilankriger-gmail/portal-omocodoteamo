@@ -1,6 +1,6 @@
 import { paginaJogoCasa } from "@/lib/jogos/casa/render";
 
-// Jogo de gravação "Por R$ 500 você desenha uma casa sem cruzar a linha?": HTML puro, gerado no
+// Jogo de gravação "Por R$ 500 você desenha uma casa sem passar por cima da linha?": HTML puro, gerado no
 // build, sem banco e fora do layout raiz (ver src/lib/jogos/casa).
 export const dynamic = "force-static";
 

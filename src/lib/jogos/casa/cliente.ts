@@ -10,6 +10,11 @@
 // Somando esses pedaços, passou de LIMITE: perdeu. Pegar um pouquinho na linha (cruzando, fechando
 // um canto) não chega lá; só perde quem fica em cima dela, correndo junto. O próprio traço também
 // conta (voltar por cima dele é passar por cima), mas só a parte que já ficou para trás do dedo.
+//
+// Padrão: sem tirar o dedo da tela (a casa sai de um traço só; tirou o dedo, acabou). Terminou sem
+// passar por cima: a IA olha o desenho e diz se tem telhado, porta e 2 janelas (POST em
+// /api/jogos/casa/julgar; a versão de teste publicada como página do Claude põe a sua própria função
+// em window.JOGO_CASA_IA). Se a IA não responder, quem grava confere na mão (Faltou / Valeu!).
 
 export const CLIENTE = String.raw`
 (function () {
@@ -60,9 +65,9 @@ export const CLIENTE = String.raw`
   var PREMIOS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 5000, 10000];
   var SOBES = [0, 50, 100, 200, 500];
   var TEMPOS = [0, 30, 60, 90, 120, 180];
-  // Rigor, em vezes a grossura do traço: "perto" = a que distância do risco, andando junto da linha,
-  // já começa a contar como por cima; "colado" = até onde continua contando depois que começou (o dedo
-  // treme); "limite" = quanto dá para andar por cima sem perder (fechar um canto passando um tiquinho).
+  // Rigor, em vezes a grossura do traço: "perto" = a que distância do meio da linha o dedo, andando
+  // junto dela, está em cima dela; "limite" = quanto dá para andar em cima de uma linha sem perder
+  // (pegar um pouquinho na linha, fechar um canto passando um tiquinho).
   var RIGORES = [
     { id: 'leve', nome: 'Leve', perto: 0.6, limite: 8,
       obs: 'Só conta quando a pessoa anda em cima de uma linha já feita por um pedaço grande.' },
@@ -71,11 +76,12 @@ export const CLIENTE = String.raw`
     { id: 'rigido', nome: 'Rígido', perto: 0.9, limite: 3,
       obs: 'Andou um pedacinho em cima de uma linha já feita: já conta como passou por cima.' }
   ];
-  var GUARDA = 'jogo-casa-2';
+  var GUARDA = 'jogo-casa-3';
   // premio = quanto vale para a primeira pessoa; quem perde passa a vez e a próxima pessoa joga
   //   valendo "sobe" a mais, até "teto" (500, 600, ... 1.000); quem ganha volta para o começo
   // tempo = segundos para desenhar (120; 0 = sem tempo); umTraco = sem tirar o dedo da tela
-  var cfg = { premio: 500, sobe: 100, teto: 1000, tempo: 120, umTraco: false, rigor: 'normal', som: true };
+  // ia = a IA confere se a casa tem tudo (false = quem grava confere)
+  var cfg = { premio: 500, sobe: 100, teto: 1000, tempo: 120, umTraco: true, rigor: 'normal', ia: true, som: true };
 
   // ------------------------------------------------------------ escada do prêmio
   var MAX_DEGRAUS = 12;
@@ -102,11 +108,13 @@ export const CLIENTE = String.raw`
 
   (function () {
     try {
-      var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null');
-      if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c]) cfg[c] = salvo[c];
+      // a chave antiga (-2) é aproveitada, menos o traço: agora o padrão é sem tirar o dedo
+      var salvo = JSON.parse(localStorage.getItem(GUARDA) || 'null'), velho = false;
+      if (!salvo) { salvo = JSON.parse(localStorage.getItem('jogo-casa-2') || 'null'); velho = true; }
+      if (salvo) for (var c in cfg) if (typeof salvo[c] === typeof cfg[c] && !(velho && c === 'umTraco')) cfg[c] = salvo[c];
     } catch (e) {}
     // Também dá para ajustar pelo endereço:
-    // ?premio=500&sobe=100&teto=1000&tempo=120&dedo=0&rigor=normal&som=1
+    // ?premio=500&sobe=100&teto=1000&tempo=120&dedo=1&rigor=normal&ia=1&som=1
     try {
       var q = new URLSearchParams(location.search), n;
       n = parseInt(q.get('premio'), 10); if (n > 0 && n <= 1000000) cfg.premio = n;
@@ -115,6 +123,7 @@ export const CLIENTE = String.raw`
       n = parseInt(q.get('tempo'), 10); if (n >= 0 && n <= 600) cfg.tempo = n;
       if (q.get('dedo') === '1' || q.get('dedo') === '0') cfg.umTraco = q.get('dedo') === '1';
       if (q.get('rigor')) cfg.rigor = q.get('rigor');
+      if (q.get('ia') === '1' || q.get('ia') === '0') cfg.ia = q.get('ia') === '1';
       if (q.get('som') === '1' || q.get('som') === '0') cfg.som = q.get('som') === '1';
     } catch (e) {}
     if (!RIGORES.some(function (r) { return r.id === cfg.rigor; })) cfg.rigor = 'normal';
@@ -223,6 +232,9 @@ export const CLIENTE = String.raw`
           nota(f, i * 0.3, i === 3 ? 0.9 : 0.3, 'sawtooth', 0.16, i === 3 ? 290 : f * 0.97);
         });
       },
+      // a IA conferindo: cada item que tem (sim) ou que faltou (nao)
+      sim: function () { nota(988, 0, 0.12, 'triangle', 0.26); nota(1319, 0.08, 0.24, 'triangle', 0.26); },
+      nao: function () { nota(233, 0, 0.34, 'square', 0.15, 156); },
       bip: function (alto) { nota(alto ? 1175 : 587, 0, alto ? 0.5 : 0.16, 'square', 0.16); },
       tic: function (forte) { nota(forte ? 1400 : 1000, 0, 0.05, 'square', forte ? 0.16 : 0.1); },
       alarme: function () { for (var i = 0; i < 3; i++) nota(880, i * 0.16, 0.12, 'square', 0.2); }
@@ -253,24 +265,32 @@ export const CLIENTE = String.raw`
     ajustarTitulo();
   }
 
-  // Painel à esquerda (30% da largura) e a folha no resto, sem passar de 1500.
-  function largPainel() { return parseFloat(palco.style.getPropertyValue('--pw')) || 560; }
+  // Painel estreito à esquerda (uns 16% da largura) e a folha no resto, de cima a baixo: no celular
+  // deitado a folha fica com quase toda a tela.
+  function largPainel() { return parseFloat(palco.style.getPropertyValue('--pw')) || 340; }
   function arrumar() {
     if (!G.W) return;
-    var pw = Math.max(470, Math.round(G.W * 0.3));
+    var pw = limita(Math.round(G.W * 0.16), 330, 400);
     palco.style.setProperty('--pw', pw + 'px');
-    var x0 = 28 + pw + 40, x1 = G.W - 30, w = Math.min(x1 - x0, 1500);
-    palco.style.setProperty('--cx', Math.round(x0 + (x1 - x0 - w) / 2) + 'px');
-    palco.style.setProperty('--cw', Math.round(w) + 'px');
+    var x0 = 18 + pw + 22, x1 = G.W - 18;
+    palco.style.setProperty('--cx', x0 + 'px');
+    palco.style.setProperty('--cw', Math.round(x1 - x0) + 'px');
     caberBotoes();
     caberLista();
+    mostrarPremio();
     ajustarTela();
   }
 
   // ------------------------------------------------------------ estado
-  var estado = 'inicio';      // inicio | contagem | desenhando | porcima | julgando | fim | revendo
+  // inicio | contagem | desenhando | porcima | ia (a IA conferindo) | revelando (a resposta da IA,
+  // item por item) | julgando (quem grava confere) | fim | revendo
+  var estado = 'inicio';
   var resultado = null;       // valeu | faltou | porcima
   var rodada = 0;             // muda a cada jogo: cancela o que estiver agendado
+  // A IA que confere: id = muda a cada pedido (cancela o anterior); ctl = para cancelar o pedido;
+  // veredicto = o que ela respondeu; pendente = resposta que chegou com o jogo pausado; falhou = não
+  // respondeu (quem grava confere); porIA = o resultado na tela veio dela; trocado = quem grava trocou
+  var ia = { id: 0, ctl: null, veredicto: null, pendente: null, falhou: false, porIA: false, trocado: false };
 
   // ------------------------------------------------------------ a folha
   // O desenho fica em "unidades do desenho" (D), que são os px do palco no começo da rodada. Se a
@@ -629,7 +649,10 @@ export const CLIENTE = String.raw`
     el.className = 'premio' + (perdeu ? ' perdeu' : '');
     el.querySelector('span').textContent = ganhou ? 'Ganhou' : perdeu ? 'Perdeu' : 'Valendo';
     b.textContent = t;
-    b.style.fontSize = (n <= 6 ? 56 : n === 7 ? 50 : n === 8 ? 44 : n === 9 ? 38 : 32) + 'px';
+    // a maior letra que cabe na largura do painel
+    var f = n <= 6 ? 54 : n === 7 ? 50 : 46, max = largPainel() - 64;
+    b.style.fontSize = f + 'px';
+    while (f > 24 && b.offsetWidth > max) { f -= 2; b.style.fontSize = f + 'px'; }
     if (anima) {
       el.classList.remove('bate');
       void el.offsetWidth;
@@ -638,60 +661,65 @@ export const CLIENTE = String.raw`
   }
   function pintarPainel() {
     var a = $('acao');
-    var modo = estado === 'julgando' ? 'julga' : estado === 'fim' || estado === 'revendo' || estado === 'porcima' ? 'fim' : 'desenho';
+    var modo = estado === 'julgando' ? 'julga' : estado === 'ia' || estado === 'revelando' ? 'ia'
+      : estado === 'fim' || estado === 'revendo' || estado === 'porcima' ? 'fim' : 'desenho';
     a.className = 'acao ' + modo + (modo === 'desenho' && cfg.umTraco ? ' um' : '');
     $('pronto').disabled = !(estado === 'desenhando' && tracos.length);
     var extra = '';
-    if (estado === 'julgando' && podeVoltar()) extra = 'voltar';
+    if ((estado === 'julgando' || estado === 'ia') && podeVoltar()) extra = 'voltar';
     else if (estado === 'revendo' && tracos.length) extra = 'rever';
     $('extra').className = 'extra' + (extra ? ' on' : '');
     $('voltar').hidden = extra !== 'voltar';
     $('rever').hidden = extra === 'voltar';
-    $('lista-tit').textContent = estado === 'julgando' ? 'Tem tudo?' : 'Tem que ter';
+    // a lista: o que tem que ter; enquanto a IA confere, "A IA está conferindo"; depois, o que ela viu
+    var marcada = !!(ia.veredicto && !ia.trocado && (estado === 'revelando' || estado === 'fim' || estado === 'revendo'));
+    $('lista-tit').textContent = estado === 'ia' ? 'A IA está conferindo' : marcada ? 'A IA conferiu'
+      : estado === 'julgando' ? 'Tem tudo?' : 'Tem que ter';
     $('lista').classList.toggle('julga', estado === 'julgando');
+    $('lista').classList.toggle('ia', estado === 'ia');
+    $('lista-nota').hidden = !(estado === 'julgando' && ia.falhou);
     $('lei-um').hidden = !cfg.umTraco;
     if (estado !== 'julgando') { $('faltou').classList.remove('chama'); $('valeu').classList.remove('chama'); }
     palco.classList.toggle('revendo', estado === 'revendo');
+    palco.classList.toggle('conferindo', estado === 'ia');
     caberBotoes();
     caberLista();
   }
-  function caberIcone(bt, largura, maior, menor) {
+  // Diminui a letra até o texto (o <span>) e o ícone (k = ícone + espaço, em vezes a letra) caberem.
+  function caberIcone(bt, largura, maior, menor, k) {
     var f = maior, sp = bt.querySelector('span');
+    k = k || 1.3;
     bt.style.fontSize = f + 'px';
-    while (f > menor && sp.offsetWidth + f * 1.25 > largura) { f -= 1; bt.style.fontSize = f + 'px'; }
+    while (f > menor && sp.offsetWidth + f * k > largura) { f -= 1; bt.style.fontSize = f + 'px'; }
   }
+  // Painel estreito: os botões ao lado do de pausa ficam com o resto da largura; "Valeu!" (quando
+  // quem grava confere) fica sozinho em cima, com a largura toda. Os textos longos vão em 2 linhas.
   function caberBotoes() {
-    var pw = largPainel();
-    var jz = (pw - 64 - 36) / 2 - 30, so = pw - 64 - 18 - 40, tr = pw - 82 - 30;
-    if (visivel($('pronto'))) caberIcone($('pronto'), so, 52, 24);
-    if (visivel($('solta'))) caberIcone($('solta'), so - 20, 34, 18);
-    if (visivel($('faltou'))) { caberIcone($('faltou'), jz, 46, 24); caberIcone($('valeu'), jz, 46, 24); }
-    if (visivel($('voltar'))) caberIcone($('voltar'), tr, 30, 18);
-    if (visivel($('rever'))) caberIcone($('rever'), tr, 30, 18);
-    if (visivel($('proximo'))) encaixar($('proximo'), pw - 82 - 36, 48, 22);
+    var pw = largPainel(), lado = pw - 64 - 12;
+    if (visivel($('pronto'))) caberIcone($('pronto'), lado - 34, 44, 18);
+    if (visivel($('solta'))) caberIcone($('solta'), lado - 34, 26, 14, 1.85);
+    if (visivel($('espera'))) caberIcone($('espera'), lado - 34, 26, 14, 1.85);
+    if (visivel($('faltou'))) caberIcone($('faltou'), lado - 34, 42, 18);
+    if (visivel($('valeu'))) caberIcone($('valeu'), pw - 34, 46, 18);
+    if (visivel($('voltar'))) caberIcone($('voltar'), pw - 28, 26, 14);
+    if (visivel($('rever'))) caberIcone($('rever'), pw - 28, 26, 14);
+    if (visivel($('proximo'))) encaixar($('proximo'), lado - 38, 40, 16);
   }
   function caberLista() {
     var l = $('lista');
     if (!visivel(l)) return;
-    var larg = largPainel() - 66, itens = l.querySelectorAll('.itens li'), f = 50;
+    // o espaço do lado de cada item: a bolinha (ou o certo/errado da IA, que é maior)
+    var larg = largPainel() - 50, itens = l.querySelectorAll('.itens li'), f = 46;
     function maior() {
       var m = 0;
-      for (var i = 0; i < itens.length; i++) m = Math.max(m, itens[i].lastChild.offsetWidth + f * 0.82);
+      for (var i = 0; i < itens.length; i++) m = Math.max(m, itens[i].lastChild.offsetWidth + f * 1.3);
       return m;
     }
     for (var i = 0; i < itens.length; i++) itens[i].style.fontSize = f + 'px';
-    while (f > 28 && maior() > larg) {
+    while (f > 24 && maior() > larg) {
       f -= 2;
       for (var k = 0; k < itens.length; k++) itens[k].style.fontSize = f + 'px';
     }
-    var leis = l.querySelectorAll('.lei'), fl = 25;
-    function maiorLei() {
-      var m = 0;
-      for (var i = 0; i < leis.length; i++) if (!leis[i].hidden) m = Math.max(m, leis[i].offsetWidth);
-      return m;
-    }
-    $('leis').style.fontSize = fl + 'px';
-    while (fl > 16 && maiorLei() > larg) { fl -= 1; $('leis').style.fontSize = fl + 'px'; }
   }
 
   // Carimbo no canto da folha: "Passou por cima!", "Sem passar por cima!", "Tempo!", "Valeu!" ou
@@ -714,6 +742,7 @@ export const CLIENTE = String.raw`
     rt.hidden = !cfg.tempo;
     rt.lastChild.textContent = 'Só ' + textoTempo(cfg.tempo);
     $('regra-dedo').hidden = !cfg.umTraco;
+    $('dica-dedo').hidden = !cfg.umTraco;
     ajustarTitulo();
   }
   function alturaDe(caixa) {
@@ -745,7 +774,7 @@ export const CLIENTE = String.raw`
     var s = Math.max(0, Math.ceil(rel.resta)), longo = s >= 60;
     el.hidden = false;
     el.className = 'relogio' + (longo ? ' longo' : '') + (rel.ativo && s > 0 && s <= 10 ? ' aperto' : '') + (s === 0 ? ' zerado' : '') +
-      ((estado === 'julgando' || estado === 'porcima' || estado === 'fim') && s > 0 ? ' parado' : '');
+      ((estado === 'julgando' || estado === 'ia' || estado === 'revelando' || estado === 'porcima' || estado === 'fim') && s > 0 ? ' parado' : '');
     el.querySelector('b').textContent = longo ? Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) : s;
     el.querySelector('span').textContent = longo ? 'min' : 'seg';
   }
@@ -800,6 +829,7 @@ export const CLIENTE = String.raw`
     if (estado !== 'inicio') return;
     som.acorda();
     manterAcesa();
+    prepararIA();
     var r = ++rodada;
     estado = 'contagem';
     resultado = null;
@@ -846,7 +876,7 @@ export const CLIENTE = String.raw`
 
   // ------------------------------------------------------------ fim do desenho
   // Passou por cima: para na hora. Terminou sem passar por cima (Pronto, tirou o dedo ou acabou o
-  // tempo): quem grava confere se tem telhado, porta e 2 janelas.
+  // tempo): a IA confere se tem telhado, porta e 2 janelas (ou quem grava, se ela não responder).
   function porCima(pt) {
     atual.cor = 1;
     var c = chk;
@@ -871,20 +901,27 @@ export const CLIENTE = String.raw`
   function acabou(motivo) {
     if (estado !== 'desenhando') return;
     if (atual) fecharTraco();
-    estado = 'julgando';
     rel.anda = false;
     rel.ativo = false;
-    mostrarRelogio();
     carimbo(motivo === 'tempo' ? 'tempo' : 'ok', motivo === 'tempo' ? 'Tempo!' : 'Sem passar<br>por cima!');
     if (motivo === 'tempo') vibra([80, 60, 80]);
     else { som.pronto(); vibra(40); }
+    if (cfg.ia) { conferirComIA(); return; }
+    paraQuemGrava(false);
+  }
+  // Quem grava confere: "Faltou" ou "Valeu!" (falhou = a IA não respondeu).
+  function paraQuemGrava(falhou) {
+    estado = 'julgando';
+    ia.falhou = !!falhou;
+    mostrarRelogio();
     $('faltou').classList.add('chama');
     $('valeu').classList.add('chama');
     pintarPainel();
   }
   function podeVoltar() { return !cfg.umTraco && (!cfg.tempo || rel.resta > 0); }
   function voltarADesenhar() {
-    if (estado !== 'julgando' || !podeVoltar() || !$('pausa').hidden) return;
+    if ((estado !== 'julgando' && estado !== 'ia') || !podeVoltar() || !$('pausa').hidden) return;
+    cancelarIA();
     estado = 'desenhando';
     carimbo(null);
     rel.ativo = cfg.tempo > 0;
@@ -893,9 +930,197 @@ export const CLIENTE = String.raw`
     ligarRelogio(true);
     pintarPainel();
   }
+  // Quem grava decide (também enquanto a IA confere: no notebook, V ou X).
   function julgar(valeu) {
-    if (estado !== 'julgando' || !$('pausa').hidden) return;
+    if ((estado !== 'julgando' && estado !== 'ia') || !$('pausa').hidden) return;
+    cancelarIA();
+    ia.porIA = false;
     fim(valeu ? 'valeu' : 'faltou');
+  }
+
+  // ------------------------------------------------------------ a IA confere
+  // O desenho vira uma imagem (fundo branco, só a parte desenhada, até 1000 px) e vai para a IA, que
+  // diz se tem telhado, porta e quantas janelas. A resposta aparece na lista, item por item, e então o
+  // resultado. Se ela não responder em uns 30 segundos (ou der erro), quem grava confere.
+  function imagemDoDesenho() {
+    if (!tracos.length) return null;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    tracos.forEach(function (tr) {
+      for (var i = 0; i < tr.p.length; i += 2) {
+        if (tr.p[i] < x0) x0 = tr.p[i];
+        if (tr.p[i] > x1) x1 = tr.p[i];
+        if (tr.p[i + 1] < y0) y0 = tr.p[i + 1];
+        if (tr.p[i + 1] > y1) y1 = tr.p[i + 1];
+      }
+    });
+    var m = LW * 2;
+    x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m);
+    x1 = Math.min(D.w, x1 + m); y1 = Math.min(D.h, y1 + m);
+    var bw = Math.max(x1 - x0, LW * 8), bh = Math.max(y1 - y0, LW * 8);
+    var k = Math.min(1000 / Math.max(bw, bh), 2);
+    var c = doc.createElement('canvas');
+    c.width = Math.max(64, Math.round(bw * k));
+    c.height = Math.max(64, Math.round(bh * k));
+    var g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(LW, 4 / k);
+    g.strokeStyle = g.fillStyle = '#16183a';
+    tracos.forEach(function (tr) {
+      var p = tr.p;
+      g.beginPath();
+      if (p.length === 2) { g.arc(p[0], p[1], g.lineWidth / 2, 0, Math.PI * 2); g.fill(); return; }
+      g.moveTo(p[0], p[1]);
+      for (var i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+      g.stroke();
+    });
+    return { png: c.toDataURL('image/png').split(',')[1], w: c.width, h: c.height };
+  }
+  function blobDe(b64) {
+    var s = atob(b64), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return new Blob([u], { type: 'image/png' });
+  }
+  // Pergunta para a IA: a função da página de teste (window.JOGO_CASA_IA), ou a API do portal.
+  // O "signal" cancela o pedido quando quem grava decide antes (ou a IA demora demais).
+  function pedirIA(img) {
+    var gancho = window.JOGO_CASA_IA;
+    var ctl = window.AbortController ? new AbortController() : null;
+    ia.ctl = ctl;
+    if (gancho && typeof gancho.julgar === 'function') {
+      return Promise.resolve().then(function () {
+        return gancho.julgar({ png: img.png, blob: blobDe(img.png), umTraco: cfg.umTraco, signal: ctl ? ctl.signal : null });
+      });
+    }
+    return fetch('/api/jogos/casa/julgar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imagem: img.png, umTraco: cfg.umTraco }),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    });
+  }
+  // A resposta tem que ter telhado e porta (sim ou não) e o número de janelas.
+  function lerVeredicto(v) {
+    if (!v || typeof v !== 'object' || typeof v.telhado !== 'boolean' || typeof v.porta !== 'boolean') return null;
+    var j = Number(v.janelas);
+    if (!isFinite(j)) return null;
+    return { telhado: v.telhado, porta: v.porta, janelas: Math.max(0, Math.round(j)), descricao: String(v.descricao || '') };
+  }
+  // A versão de teste pede a permissão de usar o Claude logo ao abrir (ou ao ligar a IA nos ajustes),
+  // e não no fim do primeiro desenho, na frente da câmera. Ela mesma só pergunta uma vez.
+  function prepararIA() {
+    var g = window.JOGO_CASA_IA;
+    if (cfg.ia && g && typeof g.preparar === 'function') { try { g.preparar(); } catch (e) {} }
+  }
+  function cancelarIA() {
+    ia.id++;
+    ia.pendente = null;
+    if (ia.ctl) { try { ia.ctl.abort(); } catch (e) {} }
+    ia.ctl = null;
+  }
+  function conferirComIA() {
+    estado = 'ia';
+    ia.veredicto = null;
+    ia.trocado = false;
+    var id = ++ia.id;
+    ia.pendente = null;
+    mostrarRelogio();
+    pintarPainel();
+    // acabou o tempo com a folha em branco: não tem o que conferir
+    if (!tracos.length) { ia.porIA = false; fim('faltou'); return; }
+    var img = null;
+    try { img = imagemDoDesenho(); } catch (e) { img = null; }
+    if (!img) { paraQuemGrava(true); return; }
+    var feito = false;
+    function falhou() {
+      if (feito || id !== ia.id || estado !== 'ia') return;
+      feito = true;
+      cancelarIA();
+      paraQuemGrava(true);
+    }
+    // a página de teste pergunta ao Claude direto do navegador (pode demorar um pouco mais)
+    var timer = setTimeout(falhou, window.JOGO_CASA_IA ? 45000 : 32000);
+    pedirIA(img).then(function (v) {
+      clearTimeout(timer);
+      if (feito || id !== ia.id || estado !== 'ia') return;
+      v = lerVeredicto(v);
+      if (!v) { falhou(); return; }
+      feito = true;
+      ia.ctl = null;
+      // com o jogo pausado, a resposta espera o "Continuar"
+      if (!$('pausa').hidden) { ia.pendente = v; return; }
+      revelar(v);
+    }, function () {
+      clearTimeout(timer);
+      falhou();
+    });
+  }
+  function itensOk(v) { return [v.telhado, v.porta, v.janelas >= 2]; }
+  // Marca cada item da lista: certo (tem) ou errado (faltou). Sem janelas suficientes, o item diz
+  // quantas a IA achou.
+  function marcarItem(li, i, v) {
+    var ok = itensOk(v)[i];
+    if (i === 2 && !ok) li.lastChild.textContent = v.janelas === 1 ? 'Só 1 janela' : 'Sem janela';
+    li.classList.remove('sim', 'nao');
+    li.classList.add(ok ? 'sim' : 'nao');
+  }
+  function marcarLista(v) {
+    var itens = $('lista').querySelectorAll('.itens li');
+    for (var i = 0; i < itens.length; i++) marcarItem(itens[i], i, v);
+    caberLista();
+  }
+  function limparLista() {
+    var itens = $('lista').querySelectorAll('.itens li');
+    for (var i = 0; i < itens.length; i++) itens[i].classList.remove('sim', 'nao');
+    if (itens[2]) itens[2].lastChild.textContent = '2 janelas';
+    caberLista();
+  }
+  // A resposta da IA, item por item (com som), e então o resultado.
+  function revelar(v) {
+    estado = 'revelando';
+    ia.veredicto = v;
+    ia.porIA = true;
+    pintarPainel();
+    var itens = $('lista').querySelectorAll('.itens li'), ok = itensOk(v), r = rodada, i = 0;
+    (function proximo() {
+      if (r !== rodada || estado !== 'revelando') return;
+      if (i < itens.length) {
+        marcarItem(itens[i], i, v);
+        caberLista();
+        if (ok[i]) som.sim(); else som.nao();
+        i++;
+        setTimeout(proximo, 560);
+        return;
+      }
+      setTimeout(function () {
+        if (r === rodada && estado === 'revelando') fim(ok[0] && ok[1] && ok[2] ? 'valeu' : 'faltou');
+      }, 600);
+    })();
+  }
+  // "Faltou a porta", "Faltaram o telhado e uma janela"...
+  function textoFaltas(v) {
+    var f = [];
+    if (!v.telhado) f.push('o telhado');
+    if (!v.porta) f.push('a porta');
+    if (v.janelas < 2) f.push(v.janelas === 1 ? 'uma janela' : 'as janelas');
+    if (!f.length) return '';
+    var plural = f.length > 1 || f[0] === 'as janelas';
+    return (plural ? 'Faltaram ' : 'Faltou ') + (f.length === 1 ? f[0] : f.slice(0, -1).join(', ') + ' e ' + f[f.length - 1]);
+  }
+  // A IA errou: quem grava troca o resultado (e a escada do prêmio acompanha). Tocar de novo volta.
+  function trocarResultado() {
+    if (estado !== 'fim' || !ia.porIA || (resultado !== 'valeu' && resultado !== 'faltou')) return;
+    $('confete').innerHTML = '';
+    degrau = degrauAntes;
+    ia.trocado = !ia.trocado;
+    if (ia.trocado) limparLista(); else if (ia.veredicto) marcarLista(ia.veredicto);
+    fim(resultado === 'valeu' ? 'faltou' : 'valeu');
   }
 
   // ------------------------------------------------------------ resultado
@@ -911,14 +1136,21 @@ export const CLIENTE = String.raw`
     degrau = ganhou ? 0 : Math.min(degrau + 1, e.length - 1);
     salvarDegrau();
     var card = $('resultado').firstChild, titulo = $('res-titulo');
+    // a IA deu o resultado (e quem grava não trocou): diz o que ela achou ou o que faltou
+    var daIA = ia.porIA && !ia.trocado && ia.veredicto && tipo !== 'porcima';
     card.className = 'cartao res ' + (ganhou ? 'ganhou' : 'perdeu');
-    $('res-acima').textContent = ganhou ? 'Casa completa!' : tipo === 'porcima' ? 'Passou por cima!' : 'Faltou coisa!';
+    $('res-acima').textContent = ganhou ? 'Casa completa!' : tipo === 'porcima' ? 'Passou por cima!'
+      : daIA && textoFaltas(ia.veredicto) ? textoFaltas(ia.veredicto) + '!' : 'Faltou coisa!';
     titulo.innerHTML = ganhou ? 'Ganhou <span class="tag">' + reais(valendo) + '</span>' : 'Não foi dessa vez';
-    $('res-abaixo').textContent = ganhou ? 'Sem passar por cima de nenhuma linha' : tipo === 'porcima'
-      ? 'Pode cruzar, mas não pode passar por cima' : 'Tem que ter telhado, porta e 2 janelas';
+    $('res-abaixo').textContent = ganhou ? (daIA ? 'A IA achou telhado, porta e 2 janelas' : 'Sem passar por cima de nenhuma linha')
+      : tipo === 'porcima' ? 'Pode cruzar, mas não pode passar por cima' : 'Tem que ter telhado, porta e 2 janelas';
     $('res-prox').hidden = ganhou || e.length < 2;
     $('res-prox').lastChild.textContent = reais(e[degrau]);
     $('desfazer').hidden = tipo !== 'porcima';
+    // a IA errou: quem grava troca o resultado (e pode voltar atrás)
+    var tr = $('trocar');
+    tr.hidden = !(ia.porIA && tipo !== 'porcima');
+    tr.textContent = ia.trocado ? 'Voltar para o que a IA disse' : 'A IA errou? Trocar para ' + (ganhou ? 'Faltou' : 'Valeu!');
     $('resultado').hidden = false;
     var f = ganhou ? 112 : 92;
     titulo.style.fontSize = f + 'px';
@@ -1030,6 +1262,12 @@ export const CLIENTE = String.raw`
   function novoJogo() {
     rodada++;
     pararRever();
+    cancelarIA();
+    ia.veredicto = null;
+    ia.falhou = false;
+    ia.porIA = false;
+    ia.trocado = false;
+    limparLista();
     estado = 'inicio';
     resultado = null;
     rel.anda = false;
@@ -1096,18 +1334,22 @@ export const CLIENTE = String.raw`
       if (c.hasAttribute('data-tempo')) on = +c.getAttribute('data-tempo') === cfg.tempo;
       else if (c.hasAttribute('data-um')) on = (c.getAttribute('data-um') === '1') === cfg.umTraco;
       else if (c.hasAttribute('data-rigor')) on = c.getAttribute('data-rigor') === cfg.rigor;
+      else if (c.hasAttribute('data-ia')) on = (c.getAttribute('data-ia') === '1') === cfg.ia;
       else if (c.hasAttribute('data-som')) on = (c.getAttribute('data-som') === '1') === cfg.som;
       else if (c.hasAttribute('data-sobe')) on = +c.getAttribute('data-sobe') === cfg.sobe;
       else if (c.hasAttribute('data-degrau')) on = +c.getAttribute('data-degrau') === degrau;
       c.classList.toggle('on', on);
     }
     $('tempo-obs').textContent = cfg.tempo
-      ? 'A pessoa tem ' + textoTempo(cfg.tempo) + ' para desenhar. Quando acaba, toca o alarme e você confere o desenho.'
+      ? 'A pessoa tem ' + textoTempo(cfg.tempo) + ' para desenhar. Quando acaba, toca o alarme e ' + (cfg.ia ? 'a IA confere o desenho.' : 'você confere o desenho.')
       : 'Sem relógio: a pessoa desenha no tempo dela.';
     $('traco-obs').textContent = cfg.umTraco
-      ? 'Tem que desenhar tudo de uma vez só: tirou o dedo da tela, acabou.'
+      ? 'A casa tem que sair de um traço só: tirou o dedo da tela, acabou.'
       : 'Pode tirar o dedo da tela quantas vezes quiser. Quando terminar, toca em Pronto.';
     $('rigor-obs').textContent = rigorAtual().obs + ' Cruzar e encostar sempre pode.';
+    $('juiz-obs').textContent = cfg.ia
+      ? 'Quando a pessoa termina, a IA olha o desenho e diz se tem telhado, porta e 2 janelas. Se ela errar, dá para trocar o resultado. Se ela não responder, você confere.'
+      : 'Quando a pessoa termina, você confere o desenho: Faltou ou Valeu!';
     $('som-btn').textContent = 'Som: ' + (cfg.som ? 'ligado' : 'desligado');
   }
 
@@ -1116,6 +1358,7 @@ export const CLIENTE = String.raw`
   }).join('');
   $('tracos').innerHTML = '<button type="button" class="chip" data-um="0">Pode tirar o dedo</button><button type="button" class="chip" data-um="1">Sem tirar o dedo</button>';
   $('rigores').innerHTML = RIGORES.map(function (r) { return '<button type="button" class="chip" data-rigor="' + r.id + '">' + r.nome + '</button>'; }).join('');
+  $('juizes').innerHTML = '<button type="button" class="chip" data-ia="1">A IA</button><button type="button" class="chip" data-ia="0">Você</button>';
   $('sons').innerHTML = '<button type="button" class="chip" data-som="1">Ligado</button><button type="button" class="chip" data-som="0">Desligado</button>';
   $('sobes').innerHTML = SOBES.map(function (v) {
     return '<button type="button" class="chip" data-sobe="' + v + '">' + (v ? '+' + milhar(v) : 'Não sobe') + '</button>';
@@ -1158,6 +1401,7 @@ export const CLIENTE = String.raw`
     else if (c.hasAttribute('data-tempo')) cfg.tempo = +c.getAttribute('data-tempo');
     else if (c.hasAttribute('data-um')) cfg.umTraco = c.getAttribute('data-um') === '1';
     else if (c.hasAttribute('data-rigor')) cfg.rigor = c.getAttribute('data-rigor');
+    else if (c.hasAttribute('data-ia')) { cfg.ia = c.getAttribute('data-ia') === '1'; prepararIA(); }
     else if (c.hasAttribute('data-som')) { cfg.som = c.getAttribute('data-som') === '1'; if (cfg.som) som.pronto(); }
     else if (c.id === 'fechar-ajustes') { $('ajustes').hidden = true; return; }
     else return;
@@ -1229,14 +1473,28 @@ export const CLIENTE = String.raw`
   $('ver').addEventListener('click', verDesenho);
   $('denovo').addEventListener('click', novoJogo);
   $('desfazer').addEventListener('click', desfazer);
+  $('trocar').addEventListener('click', trocarResultado);
   $('recomecar').addEventListener('click', novoJogo);
   $('menu-btn').addEventListener('click', function () {
-    if (estado === 'contagem' || estado === 'porcima' || estado === 'fim' || atual) return;
+    if (estado === 'contagem' || estado === 'porcima' || estado === 'revelando' || estado === 'fim' || atual) return;
     rel.anda = false;
     pintarAjustes();
+    $('sem-ia').hidden = estado !== 'ia';
     $('pausa').hidden = false;
   });
-  $('continuar').addEventListener('click', function () { $('pausa').hidden = true; ligarRelogio(true); });
+  $('continuar').addEventListener('click', function () {
+    $('pausa').hidden = true;
+    // a resposta da IA chegou com o jogo pausado: mostra agora
+    if (estado === 'ia' && ia.pendente) { var v = ia.pendente; ia.pendente = null; revelar(v); return; }
+    ligarRelogio(true);
+  });
+  // A IA está demorando (ou a internet caiu): quem grava confere.
+  $('sem-ia').addEventListener('click', function () {
+    $('pausa').hidden = true;
+    if (estado !== 'ia') return;
+    cancelarIA();
+    paraQuemGrava(false);
+  });
   $('som-btn').addEventListener('click', function () {
     cfg.som = !cfg.som;
     salvar();
@@ -1244,7 +1502,8 @@ export const CLIENTE = String.raw`
     if (cfg.som) som.pronto();
   });
 
-  // No notebook: Enter = começar / pronto / próxima pessoa, V = valeu, X = faltou, F = tela cheia.
+  // No notebook: Enter = começar / pronto / próxima pessoa, V = valeu, X = faltou (também enquanto a
+  // IA confere: vale o que quem grava disser), F = tela cheia.
   doc.addEventListener('keydown', function (e) {
     var k = e.key;
     if (k === 'f' || k === 'F') { telaCheia(); return; }
@@ -1288,12 +1547,15 @@ export const CLIENTE = String.raw`
     medidas: function () { return { LW: LW, PERTO: PERTO, SOLTO: SOLTO, LIMITE: LIMITE, D: D, V: V, G: G }; },
     valendo: function () { return valendo; },
     degrau: function () { return degrau; },
-    marca: function () { return marca; }
+    marca: function () { return marca; },
+    ia: function () { return { veredicto: ia.veredicto, falhou: ia.falhou, porIA: ia.porIA, trocado: ia.trocado }; },
+    imagem: function () { return imagemDoDesenho(); }
   };
 
   // ------------------------------------------------------------ partida
   medir();
   novoJogo();
   palco.classList.add('pronto');
+  prepararIA();
 })();
 `;

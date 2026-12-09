@@ -21,6 +21,7 @@ O **Portal da Transparência** é uma aplicação web para o projeto "O Moço do
 | NextAuth | 4.24.13 | Autenticação |
 | Cloudinary | - | Upload de imagens |
 | Puppeteer | 24.34.0 | Web scraping |
+| Anthropic SDK | 1.19.0 | IA que confere o desenho no jogo da casa |
 
 ---
 
@@ -145,6 +146,7 @@ if (!session) return NextResponse.json({ message: "Não autorizado" }, { status:
 | GET/PUT | `/api/config` | Configurações globais |
 | POST | `/api/upload` | Upload para Cloudinary |
 | GET | `/api/parceiro` | Dados do perfil Vakinha |
+| POST | `/api/jogos/casa/julgar` | A IA confere o desenho do jogo da casa (público, com limite por IP) |
 
 ---
 
@@ -212,6 +214,7 @@ NEXTAUTH_SECRET="..."                # Secret para JWT
 ADMIN_EMAIL="admin@..."              # Email do admin inicial (seed)
 ADMIN_PASSWORD="..."                 # Senha do admin inicial (seed)
 CRON_SECRET="..."                    # Token para cron jobs
+ANTHROPIC_API_KEY="..."              # IA que confere o desenho no jogo da casa (sem ela, quem grava confere)
 NEXT_PUBLIC_GA_ID="G-..."            # Google Analytics
 ```
 
@@ -434,22 +437,41 @@ A página tem `noindex`.
 
 Jogo de gravação "Por R$ 500 você desenha uma casa sem passar por cima da linha?", em `/jogos/casa`
 (`src/app/jogos/casa/route.ts`). Mesmo esquema dos outros: HTML puro gerado no build (`force-static`), sempre na
-horizontal, sem banco. Fica em `src/lib/jogos/casa`: `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`) e
-`render.ts` (a página e os ícones em SVG).
+horizontal, sem banco. Fica em `src/lib/jogos/casa`: `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`),
+`render.ts` (a página e os ícones em SVG) e `juiz.ts` (o pedido para a IA que confere o desenho).
 
-Tela: painel à esquerda (prêmio, relógio, "Tem que ter: telhado, porta, 2 janelas", "Pode cruzar / Não pode passar por
-cima" e os botões) e uma folha branca no resto, onde a pessoa desenha com o dedo (ou o mouse). **Não tem desenho de
-exemplo** em lugar nenhum (nem na abertura): a pessoa desenha do jeito dela. O traço tem a mesma grossura na tela em
-qualquer aparelho (uns 7 px no celular).
+Tela: a folha branca é o maior possível (pensando no celular deitado): vai de cima a baixo da tela e ocupa tudo menos
+um painel estreito à esquerda (uns 16% da largura, de 330 a 400 do palco), com tudo empilhado: prêmio, relógio,
+"Tem que ter: telhado, porta, 2 janelas", as regras ("Sem tirar o dedo", "Pode cruzar", "Não pode passar por cima") e,
+embaixo, os botões. **Não tem desenho de exemplo** em lugar nenhum (nem na abertura): a pessoa desenha do jeito dela.
+O traço tem a mesma grossura na tela em qualquer aparelho (uns 7 px no celular).
 
-Regras: a pessoa desenha **uma casa com telhado, porta e 2 janelas**. **Pode encostar e pode cruzar uma linha na
-outra; não pode passar por cima** de uma linha já feita (nem do próprio traço). Exemplos: fechar o telhado com um
-triângulo cuja base volta pelo teto, ou fechar uma porta larga por baixo, em cima do chão. O jogo percebe sozinho: o traço fica
-vermelho, um círculo vermelho marca o lugar, aparece "Passou por cima!" e ela perde na hora. Se terminar sem passar
-por cima ("Pronto"), quem grava confere se a casa tem tudo: **Faltou** ou **Valeu!** (enquanto tiver tempo, dá para
-"Voltar a desenhar", menos no modo "Sem tirar o dedo"). No fim, "Ver desenho" mostra a folha e "Rever o desenho" passa
-o desenho de novo, traço por traço, em uns 7 segundos. Se o jogo marcou sem querer (o dedo escorregou), "Foi sem
-querer? Apagar o último traço" apaga só esse traço, desfaz a subida do prêmio e a pessoa continua de onde estava.
+Regras: a pessoa desenha **uma casa com telhado, porta e 2 janelas**, **sem tirar o dedo da folha** (padrão: a casa
+sai de um traço só; tirou o dedo, acabou; um toque curto, sem querer, não conta). **Pode encostar e pode cruzar uma
+linha na outra; não pode passar por cima** de uma linha já feita (nem do próprio traço). Exemplos: fechar o telhado com
+um triângulo cuja base volta pelo teto, ou fechar uma porta larga por baixo, em cima do chão. O jogo percebe sozinho:
+o traço fica vermelho, um círculo vermelho marca o lugar, aparece "Passou por cima!" e ela perde na hora. No fim, "Ver
+desenho" mostra a folha e "Rever o desenho" passa o desenho de novo, traço por traço, em uns 7 segundos. Se o jogo
+marcou sem querer (o dedo escorregou), "Foi sem querer? Apagar o último traço" apaga só esse traço, desfaz a subida do
+prêmio e a pessoa continua de onde estava. Nos ajustes dá para deixar tirar o dedo ("Pode tirar o dedo"): aí ela
+termina com "Pronto" e, enquanto tiver tempo, dá para "Voltar a desenhar".
+
+**A IA dá o resultado**: terminou sem passar por cima (tirou o dedo, "Pronto" ou acabou o tempo), o desenho vira uma
+imagem (fundo branco, só a parte desenhada, até 1000 px) e vai para `POST /api/jogos/casa/julgar`
+(`src/app/api/jogos/casa/julgar/route.ts`), que pergunta à IA (Claude, com saída em JSON: telhado sim/não, porta
+sim/não, quantas janelas). Enquanto isso, uma faixa azul passa pela folha e a lista diz "A IA está conferindo"; a
+resposta aparece item por item (certo em verde, errado em vermelho, "Só 1 janela"), com som, e então o resultado
+("Casa completa!" ou "Faltou a porta!"). A IA errou: "A IA errou? Trocar para Valeu!" (ou "Faltou") no resultado troca
+e a escada do prêmio acompanha (tocar de novo volta). Se a IA não responder em uns 30 segundos (ou der erro, ou não
+tiver a chave), quem grava confere: **Faltou** ou **Valeu!**, com o aviso "A IA não respondeu". Na pausa, "Conferir sem
+a IA" faz o mesmo na hora. Nos ajustes, "Quem confere: Você" desliga a IA (quem grava confere sempre).
+
+A rota precisa da variável `ANTHROPIC_API_KEY` (na Vercel); sem ela responde 503 e o jogo cai no "quem grava confere".
+Ela só aceita PNG (até ~1,5 MB em base64), recusa pedido de outro site (Origin diferente) e segura abuso: 20 pedidos por
+IP a cada 10 minutos e 300 por hora por instância. Se a IA recusar o pedido por política, a API tenta de novo num modelo
+reserva (o `fallbacks` do servidor). A versão de teste publicada como página do Claude não usa a rota: põe a sua própria
+função em `window.JOGO_CASA_IA` (`julgar` recebe o PNG e devolve o veredicto; `preparar` pede a permissão logo ao abrir,
+para o pedido não aparecer no meio da gravação).
 
 Como ele vê se passou por cima (`cliente.ts`): cada pedaço de linha já feita fica guardado numa grade de baldes, com a
 direção da linha ali, olhando um pouco para trás e um pouco para a frente. A cada passinho do dedo, o jogo vê se ele
@@ -464,21 +486,20 @@ uns 4 traços de grossura (uns 5 mm no celular) passa e por uns 7 ou mais conta;
 chão, só conta se for mais larga que uns 6 traços.
 
 Tempo: **2 minutos** (padrão; relógio na tela e "Só 2 minutos" na abertura). Começa com 3, 2, 1, "Valendo!". Se acabar
-no meio de um traço, o traço fica e aparece "Tempo!" para quem grava conferir.
+no meio de um traço, o traço fica, aparece "Tempo!" e a IA confere o que deu tempo de desenhar.
 
 Prêmio: **R$ 500**, e quem perde (passou por cima ou faltou coisa) passa a vez: a **próxima pessoa joga valendo R$ 100
 a mais**, até **R$ 1.000** (e fica no teto); quem ganha volta para R$ 500 (a mesma escada do jogo dos órgãos). O
 resultado mostra "Próxima pessoa joga valendo R$ X". O degrau atual fica no `sessionStorage` da aba (chave
 `jogo-casa-escada`; recarregar a página não perde o valor) e pode ser mudado à mão em Ajustes → Prêmio → "Agora".
 
-Padrão: **pode tirar o dedo** da tela entre um traço e outro. Nos ajustes dá para ligar "Sem tirar o dedo": a casa tem
-que sair de um traço só e, tirou o dedo, acabou (um toque curto, sem querer, não conta).
-
-Ajustes (duas abas: Jogo = tempo, traço, rigor e som; Prêmio = começa, quanto sobe, até quanto e o valor de agora)
-ficam no `localStorage` (chave `jogo-casa-2`) e valem pelo endereço:
-`/jogos/casa?premio=500&sobe=100&teto=1000&tempo=120&dedo=0&rigor=normal&som=1` (`sobe=0` = não sobe; `tempo=0` = sem
-tempo; `dedo=1` = sem tirar o dedo; `rigor` = `leve`, `normal` ou `rigido`). No notebook: Enter = começar / pronto /
-próxima pessoa, V = valeu, X = faltou, F = tela cheia. A página tem `noindex`.
+Ajustes (duas abas: Jogo = tempo, traço, rigor, quem confere e som; Prêmio = começa, quanto sobe, até quanto e o valor
+de agora) ficam no `localStorage` (chave `jogo-casa-3`; a antiga `-2` é aproveitada, menos o traço, que passou a ser
+"sem tirar o dedo") e valem pelo endereço:
+`/jogos/casa?premio=500&sobe=100&teto=1000&tempo=120&dedo=1&rigor=normal&ia=1&som=1` (`sobe=0` = não sobe; `tempo=0` =
+sem tempo; `dedo=0` = pode tirar o dedo; `rigor` = `leve`, `normal` ou `rigido`; `ia=0` = quem grava confere). No
+notebook: Enter = começar / pronto / próxima pessoa, V = valeu, X = faltou (também enquanto a IA confere), F = tela
+cheia. A página tem `noindex`.
 
 ## Deploy
 

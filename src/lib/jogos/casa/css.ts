@@ -34,7 +34,8 @@ h1,h2,p{margin:0}
 .palco.inicio #mesa{opacity:0;pointer-events:none;transition:opacity .15s}
 
 /* ------------------------------------------------ a folha de desenhar */
-#quadro{position:absolute;top:28px;bottom:42px;left:var(--cx,666px);width:var(--cw,1084px);z-index:2;background:var(--papel);border:5px solid var(--tinta);
+/* o maior possível: de cima a baixo do palco, do painel até a borda da direita */
+#quadro{position:absolute;top:16px;bottom:28px;left:var(--cx,376px);width:var(--cw,1384px);z-index:2;background:var(--papel);border:5px solid var(--tinta);
 border-radius:44px;box-shadow:0 12px 0 var(--tinta)}
 #folha{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;border-radius:39px;
 background-image:radial-gradient(circle,rgba(27,29,77,.14) 2.4px,rgba(27,29,77,0) 3.2px);background-size:50px 50px;background-position:center}
@@ -44,7 +45,13 @@ pointer-events:none;opacity:.17;text-align:center;transition:opacity .25s}
 .dica svg{width:140px;height:140px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .dica b{font-size:86px;letter-spacing:.01em}
 .dica span{font-size:34px;letter-spacing:.06em}
+.dica span+span{margin-top:-10px}
 #quadro.riscado .dica,.palco.revendo .dica{opacity:0}
+/* a IA conferindo: uma faixa azul passa pela folha, de cima a baixo */
+.scan{position:absolute;left:0;top:0;width:100%;height:24%;display:none;pointer-events:none;border-bottom:5px solid var(--foco);
+background:linear-gradient(to bottom,rgba(47,109,246,0),rgba(47,109,246,.1) 60%,rgba(47,109,246,.32));animation:scan 1.5s ease-in-out infinite alternate}
+.palco.conferindo .scan{display:block}
+@keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(417%)}}
 #marcas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 /* onde passou por cima: um círculo vermelho pulsando */
 .anel{position:absolute;border:9px solid var(--vermelho);border-radius:50%;transform:translate(-50%,-50%);animation:anel 1.1s ease-in-out infinite}
@@ -62,74 +69,97 @@ font-size:66px;letter-spacing:.02em;white-space:nowrap;text-align:center;transfo
 @keyframes carimbo{0%{transform:rotate(7deg) scale(2.2);opacity:0}100%{transform:rotate(7deg) scale(1);opacity:1}}
 
 /* ------------------------------------------------ painel */
-#painel{position:absolute;left:28px;top:0;bottom:0;width:var(--pw,560px);z-index:3;display:flex;flex-direction:column;justify-content:space-between;padding:32px 0 42px}
-.topo-painel{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:160px}
-.premio{background:var(--verde);color:var(--papel);border:4px solid var(--tinta);border-radius:22px;box-shadow:0 7px 0 var(--tinta);padding:13px 22px 15px;
-text-align:center;transform:rotate(-4deg);margin-left:6px;transition:background-color .2s}
+/* Estreito (uns 16% da largura, de 330 a 400): a folha fica com o resto. Tudo empilhado: prêmio,
+   relógio, o que tem que ter e, embaixo, os botões. */
+#painel{position:absolute;left:18px;top:0;bottom:0;width:var(--pw,340px);z-index:3;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:20px 0 30px}
+.topo-painel{display:flex;flex-direction:column;gap:16px}
+.premio{background:var(--verde);color:var(--papel);border:4px solid var(--tinta);border-radius:22px;box-shadow:0 7px 0 var(--tinta);padding:11px 16px 14px;
+text-align:center;transform:rotate(-2deg);transition:background-color .2s}
 .premio span{display:block;font-size:20px;letter-spacing:.1em}
-.premio b{display:block;margin-top:7px;font-size:56px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.premio b{display:inline-block;margin-top:6px;font-size:54px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .premio.perdeu{background:var(--vermelho)}
 .premio.perdeu b{text-decoration:line-through;text-decoration-thickness:.08em}
 .premio.bate{animation:bate .5s cubic-bezier(.2,1.5,.4,1)}
-@keyframes bate{0%{transform:rotate(-4deg) scale(1)}40%{transform:rotate(-4deg) scale(1.16)}100%{transform:rotate(-4deg) scale(1)}}
-.relogio{width:150px;height:150px;margin-right:6px;background:var(--papel);border:5px solid var(--tinta);border-radius:50%;box-shadow:0 7px 0 var(--tinta);
-display:grid;place-content:center;text-align:center;transform:rotate(5deg);flex:none}
-.relogio b{display:block;font-size:72px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.relogio.longo b{font-size:52px}
-.relogio span{display:block;margin-top:2px;font-size:17px;letter-spacing:.12em}
+@keyframes bate{0%{transform:rotate(-2deg) scale(1)}40%{transform:rotate(-2deg) scale(1.12)}100%{transform:rotate(-2deg) scale(1)}}
+.relogio{height:80px;background:var(--papel);border:5px solid var(--tinta);border-radius:40px;box-shadow:0 7px 0 var(--tinta);
+display:flex;align-items:center;justify-content:center;gap:12px;transform:rotate(1.5deg)}
+.relogio svg{width:42px;height:42px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.relogio b{font-size:56px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.relogio span{font-size:18px;letter-spacing:.12em;margin-top:14px}
 .relogio.aperto{background:var(--vermelho);color:var(--papel);animation:aperto 1s ease-in-out infinite}
 .relogio.zerado{background:var(--vermelho);color:var(--papel)}
 .relogio.parado{opacity:.45}
-@keyframes aperto{0%,100%{transform:rotate(5deg) scale(1)}50%{transform:rotate(5deg) scale(1.1)}}
+@keyframes aperto{0%,100%{transform:rotate(1.5deg) scale(1)}50%{transform:rotate(1.5deg) scale(1.07)}}
 
-/* o que a casa tem que ter, e a regra */
-.lista{background:var(--papel);border:5px solid var(--tinta);border-radius:34px;box-shadow:0 10px 0 var(--tinta);padding:24px 28px 28px;transition:background-color .2s}
+/* o que a casa tem que ter, e as regras */
+.lista{background:var(--papel);border:5px solid var(--tinta);border-radius:30px;box-shadow:0 9px 0 var(--tinta);padding:18px 20px 20px;transition:background-color .2s}
 .lista.julga{background:var(--ouro)}
-.rot-p{display:block;font-size:26px;letter-spacing:.12em;opacity:.65}
-.lista.julga .rot-p{opacity:1}
-.itens{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:14px}
-.itens li{display:flex;align-items:center;gap:.36em;font-size:50px;line-height:1;white-space:nowrap}
-.itens li::before{content:"";flex:none;width:.24em;height:.24em;margin:0 .1em;border-radius:50%;background:currentColor}
+.rot-p{display:block;font-size:21px;letter-spacing:.1em;opacity:.65;white-space:nowrap}
+.lista.julga .rot-p,.lista.ia .rot-p{opacity:1}
+.itens{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.itens li{display:flex;align-items:center;gap:.3em;font-size:44px;line-height:1;white-space:nowrap;transition:color .2s}
 .itens li span{display:inline-block}
-.leis{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;font-size:25px}
-.lei{display:inline-flex;align-items:center;gap:.32em;height:2em;padding:0 .7em 0 .5em;border:4px solid var(--tinta);border-radius:1em;letter-spacing:.03em;white-space:nowrap}
-.lei svg{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
-.lei.ok{background:var(--certo)}
-.lei.no{background:var(--erro)}
-.lei.um{background:var(--ouro)}
-.lei.um svg{stroke-width:2.2}
+/* a bolinha de cada item; quando a IA confere, vira certo (verde) ou errado (vermelho) */
+.ck{flex:none;position:relative;width:.7em;height:.7em;border-radius:50%;background:radial-gradient(circle,currentColor 0 .12em,transparent .13em)}
+.ck svg{position:absolute;left:14%;top:14%;width:72%;height:72%;display:none;fill:none;stroke:var(--papel);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round}
+.itens li.sim .ck,.itens li.nao .ck{border:.06em solid var(--tinta);animation:marca .36s cubic-bezier(.2,1.6,.4,1)}
+.itens li.sim .ck{background:var(--verde)}
+.itens li.nao .ck{background:var(--vermelho)}
+.itens li.sim .ck svg:first-child,.itens li.nao .ck svg:last-child{display:block}
+.itens li.nao{color:var(--vermelho)}
+@keyframes marca{0%{transform:scale(.2)}100%{transform:scale(1)}}
+/* a IA conferindo: as bolinhas piscam uma depois da outra */
+.lista.ia .ck{animation:pisca 1.05s ease-in-out infinite}
+.lista.ia li:nth-child(2) .ck{animation-delay:.35s}
+.lista.ia li:nth-child(3) .ck{animation-delay:.7s}
+@keyframes pisca{0%,100%{transform:scale(1);opacity:1}35%{transform:scale(1.9);opacity:.35}}
+.leis{display:grid;gap:9px;margin-top:16px;padding-top:14px;border-top:4px dashed var(--linha);font-size:21px}
+.lista.julga .leis{display:none}
+.lei{display:flex;align-items:center;gap:.45em;letter-spacing:.02em;line-height:1.08}
+.lei svg{width:1.5em;height:1.5em;flex:none;padding:.2em;border:3px solid var(--tinta);border-radius:50%;fill:none;stroke:currentColor;stroke-width:3.6;
+stroke-linecap:round;stroke-linejoin:round}
+.lei.ok svg{background:var(--certo)}
+.lei.no svg{background:var(--erro)}
+.lei.um svg{background:var(--ouro);stroke-width:2.4}
+.lista-nota{margin-top:14px;font-size:20px;line-height:1.2;letter-spacing:.02em;text-transform:none;font-weight:800}
 
-/* botões de baixo: "Pronto" enquanto desenha; "Faltou" e "Valeu!" para quem grava conferir;
-   "Próxima pessoa" no fim. Acima deles, um botão menor ("Voltar a desenhar" ou "Rever"). */
-.base-painel{display:flex;flex-direction:column;gap:24px}
-.extra{display:flex;padding-left:82px;visibility:hidden}
-.extra.on{visibility:visible}
-.tr{flex:1;min-width:0;height:76px;border:4px solid var(--tinta);border-radius:22px;background:var(--papel);box-shadow:0 6px 0 var(--tinta);font-size:30px;
+/* botões de baixo: "Pronto" (ou "Tirou o dedo, acabou") enquanto desenha; "Conferindo" enquanto a
+   IA confere; "Valeu!" e "Faltou" quando quem grava confere; "Próxima pessoa" no fim. Acima deles,
+   às vezes, um botão menor ("Voltar a desenhar" ou "Rever o desenho"). */
+.base-painel{display:flex;flex-direction:column;gap:18px}
+.extra{display:none}
+.extra.on{display:flex}
+.tr{flex:1;min-width:0;height:64px;border:4px solid var(--tinta);border-radius:20px;background:var(--papel);box-shadow:0 6px 0 var(--tinta);font-size:26px;
 display:inline-flex;align-items:center;justify-content:center;gap:.35em;padding:0 10px;transition:transform .08s,box-shadow .08s}
 .tr:active{transform:translateY(5px);box-shadow:0 1px 0 var(--tinta)}
 .tr svg{flex:none;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .tr span{display:inline-block;white-space:nowrap}
-.acao{display:flex;align-items:center;gap:18px}
-.jz{flex:1;min-width:0;height:118px;border:5px solid var(--tinta);border-radius:30px;box-shadow:0 10px 0 var(--tinta);font-size:46px;letter-spacing:.01em;
+.acao{display:flex;flex-wrap:wrap;align-items:center;gap:18px 12px}
+.jz{flex:1;min-width:0;height:104px;border:5px solid var(--tinta);border-radius:28px;box-shadow:0 9px 0 var(--tinta);font-size:42px;letter-spacing:.01em;
 align-items:center;justify-content:center;gap:.25em;padding:0 12px;color:var(--papel);transition:transform .08s,box-shadow .08s,opacity .2s}
-.jz:active{transform:translateY(8px);box-shadow:0 2px 0 var(--tinta)}
+.jz:active{transform:translateY(7px);box-shadow:0 2px 0 var(--tinta)}
 .jz:disabled{opacity:.45;cursor:default}
-.jz:disabled:active{transform:none;box-shadow:0 10px 0 var(--tinta)}
+.jz:disabled:active{transform:none;box-shadow:0 9px 0 var(--tinta)}
 .jz svg{flex:none;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .jz span{display:inline-block;white-space:nowrap}
 .jz-no{background:var(--vermelho)}
 .jz-ok{background:var(--verde)}
 .jz.chama{animation:chama 1s ease-in-out infinite}
 @keyframes chama{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-.solta{flex:1;min-width:0;height:118px;border:5px dashed var(--tinta);border-radius:30px;background:rgba(255,255,255,.6);font-size:34px;letter-spacing:.02em;
-align-items:center;justify-content:center;gap:.3em;padding:0 14px}
-.solta svg{flex:none;width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.solta span{display:inline-block;white-space:nowrap}
-#proximo{flex:1;min-width:0;height:118px;padding:0 16px;font-size:48px;border-width:5px;border-radius:30px;box-shadow:0 10px 0 var(--tinta)}
-#proximo:active{transform:translateY(8px);box-shadow:0 2px 0 var(--tinta)}
-#proximo span{display:inline-block}
-#pronto,#solta,#faltou,#valeu,#proximo{display:none}
-.acao.desenho:not(.um) #pronto,.acao.desenho.um #solta,.acao.julga #faltou,.acao.julga #valeu{display:inline-flex}
+/* quem grava confere: "Valeu!" sozinho em cima, com a largura toda */
+.acao.julga #valeu{order:-1;flex:1 1 100%}
+.solta{flex:1;min-width:0;height:104px;border:5px dashed var(--tinta);border-radius:28px;background:rgba(255,255,255,.6);font-size:26px;letter-spacing:.02em;
+align-items:center;justify-content:center;gap:.35em;padding:0 12px}
+.solta svg{flex:none;width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.solta span{display:inline-block;white-space:nowrap;line-height:1.1}
+.espera{border-style:solid;background:var(--papel)}
+.espera svg{stroke:var(--foco);stroke-width:3.2;animation:gira .9s linear infinite}
+@keyframes gira{100%{transform:rotate(360deg)}}
+#proximo{flex:1;min-width:0;height:104px;padding:0 14px;font-size:40px;line-height:1.08;border-width:5px;border-radius:28px;box-shadow:0 9px 0 var(--tinta)}
+#proximo:active{transform:translateY(7px);box-shadow:0 2px 0 var(--tinta)}
+#proximo span{display:inline-block;white-space:nowrap}
+#pronto,#solta,#espera,#faltou,#valeu,#proximo{display:none}
+.acao.desenho:not(.um) #pronto,.acao.desenho.um #solta,.acao.ia #espera,.acao.julga #faltou,.acao.julga #valeu{display:inline-flex}
 .acao.fim #proximo{display:inline-grid;place-items:center}
 
 .rd{width:64px;height:64px;border-radius:50%;background:var(--papel);border:4px solid var(--tinta);box-shadow:0 5px 0 var(--tinta);display:grid;place-items:center;
@@ -208,7 +238,7 @@ display:inline-grid;place-items:center;transition:transform .08s}
 .pausa .par .bt{font-size:28px;padding:0 10px}
 
 .res{min-width:900px;padding:54px 64px 50px}
-.res .acima{font-size:44px;letter-spacing:.04em}
+.res .acima{max-width:1000px;margin:0 auto;font-size:44px;line-height:1.1;letter-spacing:.04em}
 .res h2{font-size:112px;margin-top:22px;white-space:nowrap}
 .res h2 .tag{display:inline-block;background:var(--verde);color:var(--papel);border:6px solid var(--tinta);border-radius:26px;box-shadow:0 9px 0 var(--tinta);padding:4px 28px 10px;transform:rotate(-3deg)}
 .res .abaixo{font-size:34px;margin-top:30px;letter-spacing:.03em}
@@ -219,8 +249,10 @@ display:inline-grid;place-items:center;transition:transform .08s}
 .res .prox .tag{display:inline-block;margin-left:.45em;padding:.06em .45em .16em;font-size:1.35em;background:var(--verde);color:var(--papel);
 border:5px solid var(--tinta);border-radius:20px;box-shadow:0 7px 0 var(--tinta);transform:rotate(-2deg)}
 .desfazer{margin-top:30px;font-size:22px;letter-spacing:.05em;opacity:.6;text-decoration:underline;text-underline-offset:.2em;padding:8px 14px}
+.desfazer+.desfazer{margin-top:6px}
 
 @media (prefers-reduced-motion:reduce){
-.jz.chama,.relogio.aperto,.anel{animation:none}
+.jz.chama,.relogio.aperto,.anel,.lista.ia .ck{animation:none}
+.scan{animation-duration:3s}
 }
 `;
