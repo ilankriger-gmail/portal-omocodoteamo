@@ -19,7 +19,8 @@
     "update-followers-fix": "ts-node --project scripts/tsconfig.json scripts/update-followers-fix.ts",
     "update-telegram": "ts-node --project scripts/tsconfig.json scripts/update-telegram-profiles.ts",
     "check-telegram": "ts-node --project scripts/tsconfig.json scripts/check-telegram.ts",
-    "debug-puppeteer": "ts-node --project scripts/tsconfig.json scripts/debug-puppeteer.ts"
+    "debug-puppeteer": "ts-node --project scripts/tsconfig.json scripts/debug-puppeteer.ts",
+    "site:jogos": "ts-node --project scripts/tsconfig.json scripts/gerar-site-jogos.ts"
   },
   "prisma": {
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"

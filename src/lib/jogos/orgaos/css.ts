@@ -234,6 +234,14 @@ display:inline-grid;place-items:center;transition:transform .08s}
 .res .prox{margin-top:34px;padding-top:30px;border-top:4px dashed var(--linha);font-size:36px;letter-spacing:.02em;white-space:nowrap}
 .res .prox .tag{display:inline-block;margin-left:.45em;padding:.06em .45em .16em;font-size:1.35em;background:var(--verde);color:var(--papel);
 border:5px solid var(--tinta);border-radius:20px;box-shadow:0 7px 0 var(--tinta);transform:rotate(-2deg)}
+.res .desafiar{display:flex;align-items:center;justify-content:center;gap:.45em;width:100%;margin-top:24px;font-size:36px}
+.desafiar svg{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ------------------------------------------------ versão do público: sem dinheiro na tela */
+.publico .premio,.publico .abas{display:none}
+.credito{height:64px;margin-right:6px;padding:0 28px;border-radius:32px;display:inline-flex;align-items:center;gap:.32em;
+background:rgba(255,255,255,.55);border:3px solid rgba(27,29,77,.3);color:var(--tinta);font-size:22px;font-weight:700;letter-spacing:.06em;text-decoration:none;white-space:nowrap}
+.credito b{font-weight:900}
 
 @media (prefers-reduced-motion:reduce){
 .lg i,.solto,#conferir.chama,.relogio.aperto,.cel.pronta{animation:none}

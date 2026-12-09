@@ -98,7 +98,7 @@ TipoAtualizacao: TEXTO | FOTO | VIDEO | COMPROVANTE | GALERIA | INSTAGRAM
 | `/duvidas` | FAQ |
 | `/denunciar` | Denunciar perfis falsos |
 | `/links` | Agregador de links (também em `links.omocodoteamo.com.br`) |
-| `/jogos/orgaos` | Jogo de gravação "órgãos no lugar certo" (página avulsa, fora do menu) |
+| `/jogos/orgaos` | Jogo "órgãos no lugar certo": versão do público (também no site dos jogos) e, com `?gravar=1`, a de gravação (página avulsa, fora do menu) |
 | `/jogos/estados` | Jogo de gravação "ache 10 estados no mapa" (página avulsa, fora do menu) |
 | `/jogos/objetos` | Jogo de gravação "R$ 100 por objeto antigo que você souber pra que serve" (página avulsa, fora do menu) |
 | `/jogos/casa` | Jogo de gravação "desenhe uma casa sem passar por cima da linha" (página avulsa, fora do menu) |
@@ -320,8 +320,20 @@ cada um roda uma única vez (registrado na tabela `AgregadorAjuste`) e não desf
 
 ## Jogo dos Órgãos
 
-Jogo de gravação "Por R$ 500 você coloca os órgãos no lugar certo?", em `/jogos/orgaos`
-(`src/app/jogos/orgaos/route.ts`). Sempre na horizontal: em celular em pé o palco gira 90°.
+Jogo "Você coloca os órgãos no lugar certo?", em `/jogos/orgaos` (`src/app/jogos/orgaos/route.ts`) e no site
+próprio dos jogos, **jogos.omocodoteamo.com.br/orgaos** (veja "Site dos Jogos"). Sempre na horizontal: em celular em pé
+o palco gira 90°.
+
+O mesmo HTML tem duas versões:
+
+- **Público** (padrão): sem dinheiro na tela. Título sem valor, "Um jogo do Moço do Te Amo" no canto de cima (link para
+  links.omocodoteamo.com.br) e, no fim, "12 de 12 / Todos no lugar certo em 48 segundos" (ou "Não foi dessa vez!
+  10 de 12"), "Jogar de novo" e **"Desafiar um amigo"**: no celular abre o compartilhar do aparelho; sem isso, copia
+  o texto com o link ("Link copiado!"); sem área de transferência, abre o WhatsApp. O link compartilhado é o endereço
+  sem nada depois do `?`. Sem escada de prêmio e sem a aba Prêmio nos ajustes.
+- **Gravação** (`?gravar=1`): "Por R$ 500 você coloca...", o prêmio na tela e a escada (regras abaixo). Fica guardada
+  no aparelho (`localStorage`, chave `jogo-orgaos-modo`): depois de abrir uma vez com `?gravar=1`, o endereço normal
+  já abre a de gravação; `?gravar=0` volta para a do público.
 
 HTML puro, fora do layout raiz e gerado no build (`force-static`): estilo, script e desenhos vão embutidos,
 sem banco e sem requisição extra. Fica em `src/lib/jogos/orgaos`:
@@ -353,7 +365,25 @@ fica no `sessionStorage` da aba (recarregar a página não perde o valor) e pode
 Os ajustes (prêmio inicial, quanto sobe, teto, nível, dicas, peças, tamanho, tempo, som) ficam no `localStorage` do aparelho
 (chave `jogo-orgaos-5`; as chaves antigas `-4`, `-3` e `-2` são aproveitadas, menos o tempo, e das `-3` e `-2`
 também menos o nível) e também valem pelo endereço:
-`/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=0&uma=1&igual=1`. A página tem `noindex`.
+`/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=0&uma=1&igual=1`. A página não tem
+`noindex` (é pública): o `canonical` aponta para jogos.omocodoteamo.com.br/orgaos e a imagem do link (`og:image`) é a
+`capa-orgaos.jpg` do site dos jogos.
+
+## Site dos Jogos
+
+Site estático, separado do portal, em **jogos.omocodoteamo.com.br** (projeto próprio na Vercel, que publica a pasta
+`site-jogos/` deste repositório). Por enquanto só tem o jogo dos órgãos; os outros jogos continuam só no portal.
+
+- `orgaos.html` — o jogo dos órgãos. **Arquivo gerado** por `npm run site:jogos` (`scripts/gerar-site-jogos.ts`):
+  rodar de novo e fazer commit sempre que mexer em `src/lib/jogos/orgaos`. Não editar à mão.
+- `icon.svg` — cópia de `public/icon.svg` (o script também copia)
+- `capa-orgaos.jpg` — a imagem que aparece quando mandam o link (1200 x 630: a abertura do jogo sem os botões do canto)
+- `vercel.json` — endereços sem `.html` (`/orgaos`); a raiz leva para `/orgaos`
+
+Para pôr no ar (uma vez, no painel da Vercel): Add New → Project → importar `portal-omocodoteamo` → Root Directory
+`site-jogos` (Framework Preset: Other, sem build) → Deploy. Depois, em Settings → Domains, adicionar
+`jogos.omocodoteamo.com.br` (se o DNS do domínio não estiver na Vercel, criar o CNAME `jogos` com o valor que a Vercel
+mostrar). Daí em diante, cada push na `main` atualiza o site sozinho.
 
 ## Jogo dos Estados
 

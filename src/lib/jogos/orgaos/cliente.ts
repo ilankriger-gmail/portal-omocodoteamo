@@ -71,6 +71,22 @@ export const CLIENTE = String.raw`
   // igual = no corpo todo órgão tem o mesmo tamanho, o tamanho não entrega o lugar (mais difícil)
   var cfg = { premio: 500, sobe: 100, teto: 1000, nivel: 'dificil', tempo: 120, som: true, marcas: false, uma: true, igual: true };
 
+  // ------------------------------------------------------------ público ou gravação
+  // Quem abre o link joga a versão do público: sem dinheiro na tela. Para gravar o vídeo,
+  // ?gravar=1 liga a versão com o prêmio (e a escada), e o aparelho lembra; ?gravar=0 volta.
+  var MODO = 'jogo-orgaos-modo';
+  var publico = true;
+  (function () {
+    var g = null;
+    try { g = new URLSearchParams(location.search).get('gravar'); } catch (e) {}
+    try {
+      if (g === '1') localStorage.setItem(MODO, 'gravar');
+      else if (g === '0') localStorage.removeItem(MODO);
+      publico = localStorage.getItem(MODO) !== 'gravar';
+    } catch (e) { publico = g !== '1'; }
+  })();
+  var TITULO_GRAVAR = 'Por <span class="tag" id="ini-premio">R$ 500</span><br>você coloca<br>os órgãos no<br><span class="faixa">lugar certo?</span>';
+
   // ------------------------------------------------------------ escada do prêmio
   var MAX_DEGRAUS = 12;
   function normalizarEscada() {
@@ -802,7 +818,8 @@ export const CLIENTE = String.raw`
     var valor = $('premio').querySelector('b');
     valor.textContent = texto;
     valor.style.fontSize = (n <= 6 ? 46 : n === 7 ? 42 : n === 8 ? 38 : n === 9 ? 33 : 28) + 'px';
-    $('ini-premio').textContent = texto;
+    var ip = $('ini-premio');     // só existe na versão de gravar
+    if (ip) ip.textContent = texto;
     pintarRegras();
 
     rel.resta = cfg.tempo;
@@ -1060,8 +1077,15 @@ export const CLIENTE = String.raw`
     if (p.certa) { som.certo(acertos); vibra(15); } else { som.errado(); vibra([40, 40, 80]); }
   }
 
-  // Errou e a escada ainda tem degraus: a próxima pessoa joga valendo mais.
-  function passaAVez() { return !ganhou && escada().length > 1; }
+  // Errou e a escada ainda tem degraus: a próxima pessoa joga valendo mais (só na versão de gravar).
+  function passaAVez() { return !publico && !ganhou && escada().length > 1; }
+
+  // Quanto tempo a pessoa levou ("45 segundos", "1:23"); sem relógio, nada.
+  function tempoGasto() {
+    if (!cfg.tempo) return '';
+    var s = limita(Math.round(cfg.tempo - Math.max(0, rel.resta)), 1, cfg.tempo);
+    return s < 60 ? s + (s === 1 ? ' segundo' : ' segundos') : Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
 
   function veredito(acertos, n) {
     estado = 'fim';
@@ -1069,18 +1093,29 @@ export const CLIENTE = String.raw`
     // Tem que acertar todos. Quem ganha zera a escada; quem erra passa a vez
     // e a próxima pessoa joga valendo o degrau de cima (parado no teto).
     var e = escada();
-    degrau = ganhou ? 0 : Math.min(degrau + 1, e.length - 1);
-    salvarDegrau();
+    if (!publico) {
+      degrau = ganhou ? 0 : Math.min(degrau + 1, e.length - 1);
+      salvarDegrau();
+    }
     $('menu-btn').disabled = false;
     var cartao = $('resultado').firstChild, titulo = $('res-titulo');
+    var tempo = publico && ganhou ? tempoGasto() : '';
     cartao.className = 'cartao res ' + (ganhou ? 'ganhou' : 'perdeu');
     $('res-acima').textContent = ganhou ? 'Acertou tudo!' : 'Não foi dessa vez!';
-    titulo.innerHTML = ganhou ? 'Ganhou <span class="tag">' + reais(valendo) + '</span>' : acertos + ' de ' + n;
-    $('res-abaixo').textContent = ganhou ? n + ' de ' + n + ' no lugar certo' : (acertos === 1 ? 'peça no lugar certo' : 'peças no lugar certo');
+    titulo.innerHTML = !ganhou ? acertos + ' de ' + n
+      : publico ? '<span class="tag">' + n + ' de ' + n + '</span>'
+      : 'Ganhou <span class="tag">' + reais(valendo) + '</span>';
+    $('res-abaixo').textContent = !ganhou ? (acertos === 1 ? 'peça no lugar certo' : 'peças no lugar certo')
+      : publico ? 'Todos no lugar certo' + (tempo ? ' em ' + tempo : '')
+      : n + ' de ' + n + ' no lugar certo';
     $('res-prox').hidden = !passaAVez();
     $('res-prox').lastChild.textContent = reais(e[degrau]);
     $('ver').textContent = ganhou ? 'Ver o corpo' : 'Ver resposta';
     $('denovo').textContent = passaAVez() ? 'Próxima pessoa' : 'Jogar de novo';
+    $('desafiar').hidden = !publico;
+    desafio = ganhou
+      ? 'Coloquei os ' + n + ' órgãos no lugar certo' + (tempo ? ' em ' + tempo : '') + '. Duvido você conseguir!'
+      : 'Acertei ' + acertos + ' de ' + n + ' órgãos no lugar certo. Duvido você fazer melhor!';
     $('resultado').hidden = false;
     // prêmio com muitos dígitos: encolhe o título até caber
     var f = ganhou ? 112 : 92;
@@ -1109,7 +1144,7 @@ export const CLIENTE = String.raw`
     bt.className = 'bt bt-tinta';
     rotulo(passaAVez() ? 'Próxima pessoa' : 'Jogar de novo');
     var n = pecas.length, acertos = pecas.filter(function (p) { return p.certa; }).length;
-    dica(ganhou ? 'Corpo montado!<br>Ganhou ' + reais(valendo)
+    dica(ganhou ? 'Corpo montado!<br>' + (publico ? 'Acertou ' + n + ' de ' + n : 'Ganhou ' + reais(valendo))
       : passaAVez() ? 'Esta é a resposta.<br>Próxima pessoa: ' + reais(escada()[degrau])
       : 'Esta é a resposta.<br>Acertou ' + acertos + ' de ' + n);
     if (!ganhou && !respostaMostrada) mostrarResposta();
@@ -1392,7 +1427,38 @@ export const CLIENTE = String.raw`
     } catch (e) {}
   }
 
+  // ------------------------------------------------------------ desafiar um amigo
+  // Abre a janela de compartilhar do celular com o resultado e o link do jogo. Onde ela não
+  // existe (notebook), copia o texto com o link; se nem isso der, abre o WhatsApp.
+  var desafio = '', avisoDesafio = 0;
+  function desafiar() {
+    var url = location.protocol === 'file:' ? location.href : location.origin + location.pathname;
+    var sp = $('desafiar').querySelector('span');
+    function avisa(msg) {
+      sp.textContent = msg;
+      clearTimeout(avisoDesafio);
+      avisoDesafio = setTimeout(function () { sp.textContent = 'Desafiar um amigo'; }, 2400);
+    }
+    function zap() {
+      try { window.open('https://wa.me/?text=' + encodeURIComponent(desafio + ' ' + url), '_blank'); } catch (e) {}
+    }
+    function copiar() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(desafio + ' ' + url).then(function () { avisa('Link copiado!'); }, zap);
+      } else zap();
+    }
+    if (navigator.share) {
+      var r = null;
+      try { r = navigator.share({ title: 'Você coloca os órgãos no lugar certo?', text: desafio, url: url }); } catch (e) { copiar(); return; }
+      // desistiu de compartilhar: não faz nada; outro erro: copia
+      if (r && r.catch) r.catch(function (e) { if (!e || e.name !== 'AbortError') copiar(); });
+      return;
+    }
+    copiar();
+  }
+
   // ------------------------------------------------------------ botões
+  $('desafiar').addEventListener('click', desafiar);
   $('comecar').addEventListener('click', comecar);
   $('abrir-ajustes').addEventListener('click', function () { trocarAba('jogo'); pintarAjustes(); $('ajustes').hidden = false; });
   $('cheia-ini').addEventListener('click', telaCheia);
@@ -1443,6 +1509,9 @@ export const CLIENTE = String.raw`
   if (window.visualViewport) window.visualViewport.addEventListener('resize', medir);
 
   // ------------------------------------------------------------ partida
+  if (publico) palco.classList.add('publico');
+  else $('titulo').innerHTML = TITULO_GRAVAR;
+  $('credito').hidden = !publico;
   $('corpo').innerHTML = J.corpo;
   medir();
   montar();

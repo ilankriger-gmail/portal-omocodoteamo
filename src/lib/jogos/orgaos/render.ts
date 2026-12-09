@@ -8,11 +8,18 @@ const IC_CHEIA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M
 const IC_PAUSA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>`;
 const IC_RELOGIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4.2l2.7 1.8M9.5 2.5h5M12 2.5V6"/></svg>`;
 const IC_TODOS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l4.5 4.5L18 7M12.5 16l1 1L21 9.5"/></svg>`;
+const IC_DESAFIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.5M7.5 8L12 3.5 16.5 8M6 11.5H5v9h14v-9h-1"/></svg>`;
+
+// Endereço do site dos jogos (projeto próprio na Vercel, pasta site-jogos): a imagem da
+// prévia do link precisa de endereço completo.
+export const SITE_JOGOS = "https://jogos.omocodoteamo.com.br";
 
 /**
- * Página do jogo "Por R$ 500 você coloca os órgãos no lugar certo?".
+ * Página do jogo "Você coloca os órgãos no lugar certo?".
  * HTML único e completo: estilo, script e desenhos vão embutidos, sem nenhuma
  * requisição extra. Depois de aberta, a página funciona até sem internet.
+ * Abre na versão do público (sem dinheiro); com ?gravar=1, na versão de gravar o vídeo
+ * ("Por R$ 500 você coloca...", com a escada do prêmio).
  */
 function montarPagina(): string {
   // "<" escapado para os SVGs não fecharem a tag <script> por acidente.
@@ -32,11 +39,20 @@ function montarPagina(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Órgãos no lugar certo</title>
-<meta name="description" content="Por R$ 500 você coloca os órgãos no lugar certo?">
-<meta name="robots" content="noindex,nofollow">
-<meta property="og:title" content="Órgãos no lugar certo">
-<meta property="og:description" content="Por R$ 500 você coloca os órgãos no lugar certo?">
+<title>Você coloca os órgãos no lugar certo?</title>
+<meta name="description" content="Arraste cada órgão até o lugar certo do corpo. Só 2 minutos e tem que acertar todos. Um jogo do Moço do Te Amo.">
+<link rel="canonical" href="${SITE_JOGOS}/orgaos">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${SITE_JOGOS}/orgaos">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="O Moço do Te Amo">
+<meta property="og:title" content="Você coloca os órgãos no lugar certo?">
+<meta property="og:description" content="Arraste cada órgão até o lugar certo do corpo. Só 2 minutos!">
+<meta property="og:image" content="${SITE_JOGOS}/capa-orgaos.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Você coloca os órgãos no lugar certo? Boneco com órgãos em volta.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffcc33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,12 +75,12 @@ function montarPagina(): string {
 
 <section id="inicio" class="tela">
 <div class="ini-txt">
-<h1 id="titulo">Por <span class="tag" id="ini-premio">R$ 500</span><br>você coloca<br>os órgãos no<br><span class="faixa">lugar certo?</span></h1>
+<h1 id="titulo">Você coloca<br>os órgãos no<br><span class="faixa">lugar certo?</span></h1>
 <div id="regras" class="regras"><span id="regra-tempo" class="regra tempo">${IC_RELOGIO}<b>Só 2 minutos</b></span><span class="regra">${IC_TODOS}<b>Tem que acertar todos</b></span></div>
 <button id="comecar" class="bt bt-verde bt-g" type="button">Começar</button>
 </div>
 <div id="ini-arte" class="ini-arte"></div>
-<div class="ini-topo"><button id="abrir-ajustes" class="mini" type="button">Ajustes</button><button id="cheia-ini" class="rd" type="button" aria-label="Tela cheia">${IC_CHEIA}</button></div>
+<div class="ini-topo"><a id="credito" class="credito" href="https://links.omocodoteamo.com.br" target="_blank" rel="noopener">Um jogo do <b>Moço do Te Amo</b></a><button id="abrir-ajustes" class="mini" type="button">Ajustes</button><button id="cheia-ini" class="rd" type="button" aria-label="Tela cheia">${IC_CHEIA}</button></div>
 </section>
 
 <div id="contagem" class="contagem" hidden></div>
@@ -109,6 +125,7 @@ function montarPagina(): string {
 <p class="abaixo" id="res-abaixo"></p>
 <p class="prox" id="res-prox" hidden>Próxima pessoa joga valendo<span class="tag">R$ 600</span></p>
 <div class="par"><button id="ver" class="bt" type="button">Ver resposta</button><button id="denovo" class="bt bt-verde" type="button">Jogar de novo</button></div>
+<button id="desafiar" class="bt bt-tinta desafiar" type="button" hidden>${IC_DESAFIO}<span>Desafiar um amigo</span></button>
 </div></div>
 
 <div id="confete"></div>
