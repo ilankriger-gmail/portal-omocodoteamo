@@ -100,7 +100,7 @@ TipoAtualizacao: TEXTO | FOTO | VIDEO | COMPROVANTE | GALERIA | INSTAGRAM
 | `/jogos/orgaos` | Jogo de gravação "órgãos no lugar certo" (página avulsa, fora do menu) |
 | `/jogos/estados` | Jogo de gravação "ache 10 estados no mapa" (página avulsa, fora do menu) |
 | `/jogos/objetos` | Jogo de gravação "R$ 100 por objeto antigo que você souber pra que serve" (página avulsa, fora do menu) |
-| `/jogos/casa` | Jogo de gravação "desenhe uma casa sem cruzar a linha" (página avulsa, fora do menu) |
+| `/jogos/casa` | Jogo de gravação "desenhe uma casa sem passar por cima da linha" (página avulsa, fora do menu) |
 
 ### Admin (`/(protected)/admin`)
 
@@ -432,40 +432,51 @@ A página tem `noindex`.
 
 ## Jogo da Casa
 
-Jogo de gravação "Por R$ 500 você desenha uma casa sem cruzar a linha?", em `/jogos/casa`
+Jogo de gravação "Por R$ 500 você desenha uma casa sem passar por cima da linha?", em `/jogos/casa`
 (`src/app/jogos/casa/route.ts`). Mesmo esquema dos outros: HTML puro gerado no build (`force-static`), sempre na
 horizontal, sem banco. Fica em `src/lib/jogos/casa`: `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`) e
-`render.ts` (a página, os ícones e os desenhos da abertura em SVG).
+`render.ts` (a página e os ícones em SVG).
 
-Tela: painel à esquerda (prêmio, relógio, "Tem que ter: telhado, porta, 2 janelas", "Pode encostar / Não pode cruzar" e
-os botões) e uma folha branca no resto, onde a pessoa desenha com o dedo (ou o mouse). O traço tem a mesma grossura na
-tela em qualquer aparelho (uns 7 px no celular).
+Tela: painel à esquerda (prêmio, relógio, "Tem que ter: telhado, porta, 2 janelas", "Pode cruzar / Não pode passar por
+cima" e os botões) e uma folha branca no resto, onde a pessoa desenha com o dedo (ou o mouse). **Não tem desenho de
+exemplo** em lugar nenhum (nem na abertura): a pessoa desenha do jeito dela. O traço tem a mesma grossura na tela em
+qualquer aparelho (uns 7 px no celular).
 
-Regras: a pessoa desenha **uma casa com telhado, porta e 2 janelas**. **Pode encostar uma linha na outra, não pode
-cruzar.** O jogo percebe sozinho quando cruza: o traço fica vermelho, um círculo vermelho marca o lugar, aparece
-"Cruzou!" e ela perde na hora. Se terminar sem cruzar ("Pronto"), quem grava confere se a casa tem tudo: **Faltou** ou
-**Valeu!** (enquanto tiver tempo, dá para "Voltar a desenhar", menos no modo "Sem tirar o dedo"). No fim, "Ver desenho" mostra a folha e "Rever o
-desenho" passa o desenho de novo, traço por traço, em uns 7 segundos. Se o jogo marcou um cruzamento sem querer (o dedo
-escorregou), "Foi sem querer? Apagar o último traço" apaga só esse traço e a pessoa continua de onde estava.
+Regras: a pessoa desenha **uma casa com telhado, porta e 2 janelas**. **Pode encostar e pode cruzar uma linha na
+outra; não pode passar por cima** de uma linha já feita (nem do próprio traço). Exemplos: fechar o telhado com um
+triângulo cuja base volta pelo teto, ou fechar a porta por baixo, em cima do chão. O jogo percebe sozinho: o traço fica
+vermelho, um círculo vermelho marca o lugar, aparece "Passou por cima!" e ela perde na hora. Se terminar sem passar
+por cima ("Pronto"), quem grava confere se a casa tem tudo: **Faltou** ou **Valeu!** (enquanto tiver tempo, dá para
+"Voltar a desenhar", menos no modo "Sem tirar o dedo"). No fim, "Ver desenho" mostra a folha e "Rever o desenho" passa
+o desenho de novo, traço por traço, em uns 7 segundos. Se o jogo marcou sem querer (o dedo escorregou), "Foi sem
+querer? Apagar o último traço" apaga só esse traço, desfaz a subida do prêmio e a pessoa continua de onde estava.
 
-Como ele vê se cruzou (`cliente.ts`): cada traço vira uma faixa da grossura dele numa grade de casinhas de 2 unidades.
-Quando o dedo entra numa faixa, o jogo guarda o último ponto livre antes de entrar; quando sai, vê se esse ponto e o de
-saída continuam ligados por casinhas livres ali perto (`ligados`, busca em largura). Ligados = só encostou (voltou para
-o mesmo lado); não ligados = cruzou. Começar ou terminar em cima de outra linha é encostar. O próprio traço também
-conta (cruzar ele mesmo é cruzar), mas cada pedaço só entra na grade quando o dedo já se afastou dele. A folga (quanto
-pode passar para o outro lado sem contar) vem do **Rigor**: Leve 1,5, Normal 1 (padrão) e Rígido 0,6 vez a grossura
-do traço.
+Como ele vê se passou por cima (`cliente.ts`): cada pedaço de linha já feita fica guardado numa grade de baldes, com a
+direção da linha ali, olhando um pouco para trás e um pouco para a frente. A cada passinho do dedo, o jogo vê se tem
+linha perto (`PERTO`) correndo na direção do dedo (até uns 20°, `COS_JUNTO`, nas duas direções guardadas, então canto
+não conta). Se tem, soma o caminho; se o dedo se afasta de tudo (`SOLTO`), zera. Passou de `LIMITE`: passou por cima.
+Cruzar não soma (a direção é outra) e encostar quase nada (o caminho perto da linha é curtinho). Chegar de frente na
+ponta de uma linha só conta depois de passar dela. O próprio traço também conta, mas cada pedaço só entra na grade
+quando o dedo já se afastou dele. As medidas vêm do **Rigor**, em vezes a grossura do traço (perto / continua perto /
+limite): Leve 0,6 / 1 / 4, Normal 0,8 / 1,3 / 2,5 (padrão) e Rígido 0,9 / 1,4 / 1,6. No Normal, andar por cima menos
+que uns 3 traços de grossura passa, e telhado bem achatado (uns 15° ou menos) chegando nos cantos conta como por cima.
 
-Tempo: **1 minuto** (padrão; relógio na tela e "Só 1 minuto" na abertura). Começa com 3, 2, 1, "Valendo!". Se acabar
+Tempo: **2 minutos** (padrão; relógio na tela e "Só 2 minutos" na abertura). Começa com 3, 2, 1, "Valendo!". Se acabar
 no meio de um traço, o traço fica e aparece "Tempo!" para quem grava conferir.
 
-Padrão: **R$ 500** e **pode tirar o dedo** da tela entre um traço e outro. Nos ajustes dá para ligar "Sem tirar o
-dedo": a casa tem que sair de um traço só e, tirou o dedo, acabou (um toque curto, sem querer, não conta).
+Prêmio: **R$ 500**, e quem perde (passou por cima ou faltou coisa) passa a vez: a **próxima pessoa joga valendo R$ 100
+a mais**, até **R$ 1.000** (e fica no teto); quem ganha volta para R$ 500 (a mesma escada do jogo dos órgãos). O
+resultado mostra "Próxima pessoa joga valendo R$ X". O degrau atual fica no `sessionStorage` da aba (chave
+`jogo-casa-escada`; recarregar a página não perde o valor) e pode ser mudado à mão em Ajustes → Prêmio → "Agora".
 
-Ajustes (prêmio, tempo, traço, rigor e som) ficam no `localStorage` (chave `jogo-casa-1`) e valem pelo endereço:
-`/jogos/casa?premio=500&tempo=60&dedo=0&rigor=normal&som=1` (`tempo=0` = sem tempo; `dedo=1` = sem tirar o dedo;
-`rigor` = `leve`, `normal` ou `rigido`). No notebook: Enter = começar / pronto / próxima pessoa, V = valeu, X = faltou,
-F = tela cheia. A página tem `noindex`.
+Padrão: **pode tirar o dedo** da tela entre um traço e outro. Nos ajustes dá para ligar "Sem tirar o dedo": a casa tem
+que sair de um traço só e, tirou o dedo, acabou (um toque curto, sem querer, não conta).
+
+Ajustes (duas abas: Jogo = tempo, traço, rigor e som; Prêmio = começa, quanto sobe, até quanto e o valor de agora)
+ficam no `localStorage` (chave `jogo-casa-2`) e valem pelo endereço:
+`/jogos/casa?premio=500&sobe=100&teto=1000&tempo=120&dedo=0&rigor=normal&som=1` (`sobe=0` = não sobe; `tempo=0` = sem
+tempo; `dedo=1` = sem tirar o dedo; `rigor` = `leve`, `normal` ou `rigido`). No notebook: Enter = começar / pronto /
+próxima pessoa, V = valeu, X = faltou, F = tela cheia. A página tem `noindex`.
 
 ## Deploy
 
