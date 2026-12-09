@@ -99,6 +99,7 @@ TipoAtualizacao: TEXTO | FOTO | VIDEO | COMPROVANTE | GALERIA | INSTAGRAM
 | `/links` | Agregador de links (também em `links.omocodoteamo.com.br`) |
 | `/jogos/orgaos` | Jogo de gravação "órgãos no lugar certo" (página avulsa, fora do menu) |
 | `/jogos/estados` | Jogo de gravação "ache 10 estados no mapa" (página avulsa, fora do menu) |
+| `/jogos/objetos` | Jogo de gravação "R$ 100 por objeto antigo que você souber pra que serve" (página avulsa, fora do menu) |
 
 ### Admin (`/(protected)/admin`)
 
@@ -399,6 +400,33 @@ primeiro e último) e valem pelo endereço:
 `/jogos/estados?premio=1000&errou1=200&errou2=100&sobe=0&teto=1000&qtd=10&nivel=medio&tempo=120&primeiro=sorteado&nasceu=0&mapa=100`
 (`errou1`/`errou2` = quem erra 1 ou 2, `0` = nada; `sobe=100` liga a subida até `teto`; `tempo` em segundos, `0` = sem
 tempo; `primeiro=PR` fixa o Paraná; `nasceu=1` pergunta onde a pessoa nasceu; `mapa` = tamanho do mapa, 100 a 120).
+A página tem `noindex`.
+
+## Jogo dos Objetos
+
+Jogo de gravação "R$ 100 para cada objeto antigo que você souber pra que serve. São 10.", em `/jogos/objetos`
+(`src/app/jogos/objetos/route.ts`). Mesmo esquema dos outros dois: HTML puro gerado no build (`force-static`),
+sempre na horizontal, sem banco. Fica em `src/lib/jogos/objetos`:
+
+- `arte.ts` — os 20 objetos desenhados em SVG (régua de 400 x 400, mesmo traço do jogo dos órgãos), cada um com o
+  nome, o "pra que serve" (a resposta que aparece na tela) e a faixa (fácil, médio ou difícil)
+- `dados.ts` — os níveis e quanto de cada faixa entra em cada um
+- `css.ts`, `cliente.ts` (mesma regra: sem crase nem `${`), `render.ts`
+
+Regras: aparece o desenho de um objeto e "Pra que serve?". A pessoa responde e quem grava julga: **Errou** ou
+**Acertou**. A resposta (nome e pra que serve) aparece no cartão e cada acerto soma **R$ 100** no "Ganhou". Até tocar
+em "Próximo" dá para trocar o julgamento (os dois botões menores, acima dele). No fim: "Ganhou R$ 700 / Acertou 7 de
+10", "Ver objetos" (todos, com certo e errado) e "Próxima pessoa".
+
+Tempo: **15 segundos por objeto** (padrão). Começa com 3, 2, 1, "Valendo!"; nos 5 finais o relógio aperta e, ao zerar,
+toca o alarme e aparece "Tempo!", mas quem decide se valeu continua sendo quem grava.
+
+Padrão: 10 objetos, nível Médio (3 fáceis, 4 médios e 3 difíceis), sempre do mais fácil ao mais difícil, sorteados
+dentro de cada faixa e, quando dá, sem repetir os da pessoa anterior. A abertura mostra três objetos que não estão na
+rodada. No notebook: A = acertou, E = errou, Enter = próximo, F = tela cheia.
+
+Ajustes (quantos objetos, nível, tempo, prêmio por objeto e som) ficam no `localStorage` (chave `jogo-objetos-1`) e
+valem pelo endereço: `/jogos/objetos?valor=100&qtd=10&nivel=medio&tempo=15&som=1` (`tempo=0` = sem tempo).
 A página tem `noindex`.
 
 ## Deploy
