@@ -6,10 +6,10 @@
 // A regra: pode encostar e pode cruzar uma linha; não pode passar por cima dela. Cada pedacinho de
 // linha já feito fica guardado com a direção da linha ali (numa grade de baldes, para achar depressa o
 // que está perto do dedo). O dedo está "por cima" quando anda junto de uma linha já feita (a menos de
-// PERTO do risco) e na direção dela, para um lado ou para o outro (até uns 20 graus de diferença).
-// Somando esses pedaços, passou de LIMITE: perdeu. Cruzar ou encostar chega perto da linha só num
-// pedacinho e de lado, então não soma. O próprio traço também conta (voltar por cima dele é passar
-// por cima), mas só a parte que já ficou para trás do dedo.
+// PERTO do risco) e na direção dela, para um lado ou para o outro (até uns 15 graus de diferença).
+// Somando esses pedaços, passou de LIMITE: perdeu. Pegar um pouquinho na linha (cruzando, fechando
+// um canto) não chega lá; só perde quem fica em cima dela, correndo junto. O próprio traço também
+// conta (voltar por cima dele é passar por cima), mas só a parte que já ficou para trás do dedo.
 
 export const CLIENTE = String.raw`
 (function () {
@@ -64,12 +64,12 @@ export const CLIENTE = String.raw`
   // já começa a contar como por cima; "colado" = até onde continua contando depois que começou (o dedo
   // treme); "limite" = quanto dá para andar por cima sem perder (fechar um canto passando um tiquinho).
   var RIGORES = [
-    { id: 'leve', nome: 'Leve', perto: 0.6, colado: 1, limite: 4,
-      obs: 'Só conta quando a pessoa anda bem em cima de uma linha, por um bom pedaço.' },
-    { id: 'normal', nome: 'Normal', perto: 0.8, colado: 1.3, limite: 2.5,
-      obs: 'Andou em cima de uma linha já feita por mais que um pedacinho: passou por cima.' },
-    { id: 'rigido', nome: 'Rígido', perto: 0.9, colado: 1.4, limite: 1.6,
-      obs: 'Andou um pouquinho em cima de uma linha já feita: já conta como passou por cima.' }
+    { id: 'leve', nome: 'Leve', perto: 0.6, limite: 8,
+      obs: 'Só conta quando a pessoa anda em cima de uma linha já feita por um pedaço grande.' },
+    { id: 'normal', nome: 'Normal', perto: 0.8, limite: 5,
+      obs: 'Pegar um pouquinho na linha pode. Andar em cima dela, correndo junto, é passar por cima.' },
+    { id: 'rigido', nome: 'Rígido', perto: 0.9, limite: 3,
+      obs: 'Andou um pedacinho em cima de uma linha já feita: já conta como passou por cima.' }
   ];
   var GUARDA = 'jogo-casa-2';
   // premio = quanto vale para a primeira pessoa; quem perde passa a vez e a próxima pessoa joga
@@ -280,12 +280,12 @@ export const CLIENTE = String.raw`
   var V = { s: 1, ox: 0, oy: 0, k: 1, lw: 0, lh: 0, x: 0, y: 0 };
   var LW = 16;                     // grossura do traço (unidades do desenho)
   // Medidas da checagem, em unidades do desenho (vêm do rigor, em vezes LW; ver prepararFolha):
-  // PERTO = começa a contar como por cima; COLADO = continua contando; SOLTO = mais longe que isto
-  // de qualquer linha, zera a conta; LIMITE = quanto pode andar por cima; JANELA = pedaço do caminho
-  // usado para saber a direção (do dedo e das linhas).
-  var PERTO = 13, COLADO = 21, SOLTO = 29, LIMITE = 40, JANELA = 16;
+  // PERTO = em cima da linha (o dedo a menos disto do meio dela); SOLTO = mais longe que isto de
+  // qualquer linha, zera a conta; LIMITE = quanto pode andar em cima de uma linha, junto com ela;
+  // JANELA = pedaço do caminho usado para saber a direção (do dedo e das linhas).
+  var PERTO = 13, SOLTO = 29, LIMITE = 80, JANELA = 16;
   var PASSO = 2;                   // passo da checagem
-  var COS_JUNTO = 0.94;            // até uns 20 graus de diferença: "na direção da linha"
+  var COS_JUNTO = 0.966;           // até uns 15 graus de diferença: "na direção da linha"
   var tracos = [];                 // [{ p: [x, y, x, y...], s: [comprimento até cada ponto], t: [ms...], cor: 0 | 1 (por cima) }]
   var atual = null;                // o traço sendo feito
   var dedoId = null;               // o ponteiro que está desenhando (os outros são ignorados)
@@ -460,14 +460,15 @@ export const CLIENTE = String.raw`
     var dx = x - p[2 * a], dy = y - p[2 * a + 1], L = Math.sqrt(dx * dx + dy * dy);
     return L > 0.5 ? [dx / L, dy / L] : [0, 0];
   }
-  // Anda do último ponto até (x, y) em passinhos, com o dedo indo na direção u. Devolve onde passou
-  // por cima (o meio do pedaço por cima), ou null.
+  // Anda do último ponto até (x, y) em passinhos, com o dedo indo na direção u. Soma só o caminho em
+  // cima de uma linha e junto com ela; um pedaço fora (o dedo treme) não zera a conta, só sair de
+  // perto de tudo (SOLTO). Devolve onde passou por cima (o meio do pedaço por cima), ou null.
   function checarAte(x, y, u) {
     var c = chk, vx = x - c.px, vy = y - c.py, dist = Math.sqrt(vx * vx + vy * vy);
     var n = Math.max(1, Math.ceil(dist / PASSO)), passo = dist / n;
     for (var k = 1; k <= n; k++) {
       var qx = c.px + vx * k / n, qy = c.py + vy * k / n;
-      var o = olhar(qx, qy, u[0], u[1], c.conta > 0 ? COLADO : PERTO);
+      var o = olhar(qx, qy, u[0], u[1], PERTO);
       if (o.junto) {
         c.conta += passo;
         c.cam.push(qx, qy);
@@ -785,8 +786,7 @@ export const CLIENTE = String.raw`
     LW = Math.round(Math.max(12, 7 / (G.esc || 1)) * 2) / 2;
     var rg = rigorAtual();
     PERTO = LW * rg.perto;
-    COLADO = LW * rg.colado;
-    SOLTO = COLADO + LW * 0.5;
+    SOLTO = PERTO + LW;
     LIMITE = LW * rg.limite;
     JANELA = LW;
     novaGrade();
@@ -1285,7 +1285,7 @@ export const CLIENTE = String.raw`
   window.JOGO_CASA = {
     estado: function () { return estado; },
     tracos: function () { return tracos; },
-    medidas: function () { return { LW: LW, PERTO: PERTO, COLADO: COLADO, SOLTO: SOLTO, LIMITE: LIMITE, D: D, V: V, G: G }; },
+    medidas: function () { return { LW: LW, PERTO: PERTO, SOLTO: SOLTO, LIMITE: LIMITE, D: D, V: V, G: G }; },
     valendo: function () { return valendo; },
     degrau: function () { return degrau; },
     marca: function () { return marca; }

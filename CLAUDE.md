@@ -444,7 +444,7 @@ qualquer aparelho (uns 7 px no celular).
 
 Regras: a pessoa desenha **uma casa com telhado, porta e 2 janelas**. **Pode encostar e pode cruzar uma linha na
 outra; não pode passar por cima** de uma linha já feita (nem do próprio traço). Exemplos: fechar o telhado com um
-triângulo cuja base volta pelo teto, ou fechar a porta por baixo, em cima do chão. O jogo percebe sozinho: o traço fica
+triângulo cuja base volta pelo teto, ou fechar uma porta larga por baixo, em cima do chão. O jogo percebe sozinho: o traço fica
 vermelho, um círculo vermelho marca o lugar, aparece "Passou por cima!" e ela perde na hora. Se terminar sem passar
 por cima ("Pronto"), quem grava confere se a casa tem tudo: **Faltou** ou **Valeu!** (enquanto tiver tempo, dá para
 "Voltar a desenhar", menos no modo "Sem tirar o dedo"). No fim, "Ver desenho" mostra a folha e "Rever o desenho" passa
@@ -452,14 +452,16 @@ o desenho de novo, traço por traço, em uns 7 segundos. Se o jogo marcou sem qu
 querer? Apagar o último traço" apaga só esse traço, desfaz a subida do prêmio e a pessoa continua de onde estava.
 
 Como ele vê se passou por cima (`cliente.ts`): cada pedaço de linha já feita fica guardado numa grade de baldes, com a
-direção da linha ali, olhando um pouco para trás e um pouco para a frente. A cada passinho do dedo, o jogo vê se tem
-linha perto (`PERTO`) correndo na direção do dedo (até uns 20°, `COS_JUNTO`, nas duas direções guardadas, então canto
-não conta). Se tem, soma o caminho; se o dedo se afasta de tudo (`SOLTO`), zera. Passou de `LIMITE`: passou por cima.
-Cruzar não soma (a direção é outra) e encostar quase nada (o caminho perto da linha é curtinho). Chegar de frente na
-ponta de uma linha só conta depois de passar dela. O próprio traço também conta, mas cada pedaço só entra na grade
-quando o dedo já se afastou dele. As medidas vêm do **Rigor**, em vezes a grossura do traço (perto / continua perto /
-limite): Leve 0,6 / 1 / 4, Normal 0,8 / 1,3 / 2,5 (padrão) e Rígido 0,9 / 1,4 / 1,6. No Normal, andar por cima menos
-que uns 3 traços de grossura passa, e telhado bem achatado (uns 15° ou menos) chegando nos cantos conta como por cima.
+direção da linha ali, olhando um pouco para trás e um pouco para a frente. A cada passinho do dedo, o jogo vê se ele
+está em cima de uma linha (a menos de `PERTO` do meio dela) e indo na direção dela (até uns 15°, `COS_JUNTO`, nas duas
+direções guardadas, então canto não conta). Se está, soma o caminho; um pedaço fora (o dedo treme) não zera, só sair de
+perto de tudo (`SOLTO`). Passou de `LIMITE`: passou por cima. A ideia: **pegar um pouquinho na linha pode** (cruzar,
+fechar uma forma passando um pouco do começo, acompanhar a linha uns milímetros); **perde quem fica em cima dela,
+correndo junto**. Chegar de frente na ponta de uma linha só conta depois de passar dela. O próprio traço também conta,
+mas cada pedaço só entra na grade quando o dedo já se afastou dele. As medidas vêm do **Rigor**, em vezes a grossura do
+traço (em cima / limite): Leve 0,6 / 8, Normal 0,8 / 5 (padrão) e Rígido 0,9 / 3. No Normal, acompanhar a linha por
+uns 4 traços de grossura (uns 5 mm no celular) passa e por uns 7 ou mais conta; porta fechada por baixo, em cima do
+chão, só conta se for mais larga que uns 6 traços.
 
 Tempo: **2 minutos** (padrão; relógio na tela e "Só 2 minutos" na abertura). Começa com 3, 2, 1, "Valendo!". Se acabar
 no meio de um traço, o traço fica e aparece "Tempo!" para quem grava conferir.
