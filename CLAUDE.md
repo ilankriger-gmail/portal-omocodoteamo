@@ -97,7 +97,7 @@ TipoAtualizacao: TEXTO | FOTO | VIDEO | COMPROVANTE | GALERIA | INSTAGRAM
 | `/duvidas` | FAQ |
 | `/denunciar` | Denunciar perfis falsos |
 | `/links` | Agregador de links (também em `links.omocodoteamo.com.br`) |
-| `/jogos/orgaos` | Jogo de gravação "órgãos no lugar certo" (página avulsa, fora do menu) |
+| `/jogos/orgaos` | Jogo "órgãos no lugar certo": versão do público (também no site dos jogos) e, com `?gravar=1`, a de gravação (página avulsa, fora do menu) |
 
 ### Admin (`/(protected)/admin`)
 
@@ -314,19 +314,70 @@ cada um roda uma única vez (registrado na tabela `AgregadorAjuste`) e não desf
 
 ## Jogo dos Órgãos
 
-Jogo de gravação "Por R$ 500 você coloca os órgãos no lugar certo?", em `/jogos/orgaos`
-(`src/app/jogos/orgaos/route.ts`). Sempre na horizontal: em celular em pé o palco gira 90°.
+Jogo "Você coloca os órgãos no lugar certo?", em `/jogos/orgaos` (`src/app/jogos/orgaos/route.ts`) e no site
+próprio dos jogos, **jogos.omocodoteamo.com.br/orgaos** (veja "Site dos Jogos"). Sempre na horizontal: em celular em pé
+o palco gira 90°.
+
+O mesmo HTML tem duas versões:
+
+- **Público** (padrão): sem dinheiro na tela. Título sem valor, "Um jogo do Moço do Te Amo" no canto de cima (link para
+  links.omocodoteamo.com.br) e, no fim, "12 de 12 / Todos no lugar certo em 48 segundos" (ou "Não foi dessa vez!
+  10 de 12"), "Jogar de novo" e **"Desafiar um amigo"**: no celular abre o compartilhar do aparelho; sem isso, copia
+  o texto com o link ("Link copiado!"); sem área de transferência, abre o WhatsApp. O link compartilhado é o endereço
+  sem nada depois do `?`. Sem escada de prêmio e sem a aba Prêmio nos ajustes.
+- **Gravação** (`?gravar=1`): "Por R$ 500 você coloca...", o prêmio na tela e a escada (regras abaixo). Fica guardada
+  no aparelho (`localStorage`, chave `jogo-orgaos-modo`): depois de abrir uma vez com `?gravar=1`, o endereço normal
+  já abre a de gravação; `?gravar=0` volta para a do público.
 
 HTML puro, fora do layout raiz e gerado no build (`force-static`): estilo, script e desenhos vão embutidos,
 sem banco e sem requisição extra. Fica em `src/lib/jogos/orgaos`:
 
-- `arte.ts` — boneco e órgãos em SVG, os lugares (`LUGARES`) e os níveis (`NIVEIS`), tudo na régua do corpo (640 x 1000)
+- `arte.ts` — boneco e órgãos em SVG, os lugares (`LUGARES`, com a `zona` aceita de cada órgão) e os níveis (`NIVEIS`), tudo na régua do corpo (640 x 1000)
 - `css.ts` — estilo, em px de um "palco" de 1000 de altura que o script escala para caber na tela
 - `cliente.ts` — script do navegador guardado como texto (não usar crase nem `${` dentro dele)
 - `render.ts` — monta a página
 
-Os ajustes (prêmio, nível, tempo, som) ficam no `localStorage` do aparelho e também valem pelo endereço:
-`/jogos/orgaos?premio=750&nivel=dificil&tempo=60`. A página tem `noindex`.
+Três ajustes controlam a dificuldade (além do nível), e o padrão é o mais difícil de cada um. O nível padrão é
+**Difícil**: 12 peças, os 10 do Médio mais baço e pâncreas.
+
+- **Dicas** — *sem dicas* (padrão): corpo em branco, a peça fica onde foi solta e acerta quem deixar o centro dela
+  dentro da `zona` do órgão. *Com bolinhas*: cada "?" marca um lugar e a peça gruda nele.
+- **Peças** — *uma por vez* (padrão): as cartas começam viradas, em ordem sorteada; a próxima só vira com a atual no
+  corpo e, ao virar, a anterior trava. *Todas juntas*: tudo à mostra e dá para trocar de lugar até conferir.
+- **Tamanho** — *todos iguais* (padrão): no corpo cada órgão cabe na mesma caixa (`TAM` em `cliente.ts`, na régua do
+  boneco), então o tamanho não entrega o lugar; ao mostrar a resposta (ou "Ver o corpo"), as peças crescem para o
+  tamanho de verdade. *Tamanho real*: cada órgão no tamanho do desenho desde o começo.
+
+Regras da gravação: **para ganhar tem que acertar todos** e cada pessoa tem **2 minutos** (padrão; relógio na tela,
+avisado na abertura).
+Quem erra passa a vez e a **próxima pessoa joga valendo mais**: o prêmio sobe de R$ 100 em R$ 100, de R$ 500 até
+R$ 1.000 (e fica no teto). Quem ganha zera a escada. A tela inicial é enxuta de propósito (aparece pequena no
+vídeo): só o título com o valor da vez, os avisos "Só 2 minutos" e "Tem que acertar todos" e o botão. O degrau atual
+fica no `sessionStorage` da aba (recarregar a página não perde o valor) e pode ser mudado à mão em Ajustes → Prêmio →
+"Agora".
+
+Os ajustes (prêmio inicial, quanto sobe, teto, nível, dicas, peças, tamanho, tempo, som) ficam no `localStorage` do aparelho
+(chave `jogo-orgaos-5`; as chaves antigas `-4`, `-3` e `-2` são aproveitadas, menos o tempo, e das `-3` e `-2`
+também menos o nível) e também valem pelo endereço:
+`/jogos/orgaos?premio=500&sobe=100&teto=1000&nivel=dificil&tempo=120&dicas=0&uma=1&igual=1`. A página não tem
+`noindex` (é pública): o `canonical` aponta para jogos.omocodoteamo.com.br/orgaos e a imagem do link (`og:image`) é a
+`capa-orgaos.jpg` do site dos jogos.
+
+## Site dos Jogos
+
+Site estático, separado do portal, em **jogos.omocodoteamo.com.br** (projeto próprio na Vercel, que publica a pasta
+`site-jogos/` deste repositório). Por enquanto só tem o jogo dos órgãos.
+
+- `orgaos.html` — o jogo dos órgãos. **Arquivo gerado** por `npm run site:jogos` (`scripts/gerar-site-jogos.ts`):
+  rodar de novo e fazer commit sempre que mexer em `src/lib/jogos/orgaos`. Não editar à mão.
+- `icon.svg` — cópia de `public/icon.svg` (o script também copia)
+- `capa-orgaos.jpg` — a imagem que aparece quando mandam o link (1200 x 630: a abertura do jogo sem os botões do canto)
+- `vercel.json` — endereços sem `.html` (`/orgaos`); a raiz leva para `/orgaos`
+
+Para pôr no ar (uma vez, no painel da Vercel): Add New → Project → importar `portal-omocodoteamo` → Root Directory
+`site-jogos` (Framework Preset: Other, sem build) → Deploy. Depois, em Settings → Domains, adicionar
+`jogos.omocodoteamo.com.br` (se o DNS do domínio não estiver na Vercel, criar o CNAME `jogos` com o valor que a Vercel
+mostrar). Daí em diante, cada push na `main` atualiza o site sozinho.
 
 ## Deploy
 
